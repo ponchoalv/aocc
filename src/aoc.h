@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/errno.h>
 #define MAX_INPUT_FAILED 50
+#define all_directions ((Vec2[]){{-1, 0}, {1, 0}, {0, -1}, {0, 1}})
 
 typedef struct Grid
 {
@@ -22,6 +23,7 @@ typedef struct Vec2
   size_t c;
 } Vec2;
 
+
 int aoc_parse_grid_from_input(Grid *grid, const char *input);
 int aoc_grid_append(Grid *grid, const char elem);
 char aoc_grid_set(Grid *grid, size_t r, size_t c, char chr);
@@ -30,6 +32,8 @@ bool aoc_grid_get_at(const Grid *grid, const size_t r, const size_t c, char *out
 void aoc_grid_print(const Grid *grid);
 bool aoc_grid_find(const Grid *grid, char chr, Vec2 *out);
 bool aoc_grid_find_at_row(const Grid *grid, size_t r, const char chr, Vec2 *out);
+bool aoc_find_shortest_path(const Grid *grid, Vec2 start, Vec2 end, char **out);
+bool aoc_get_neighbours(const Grid *grid, Vec2 pos, const char wall, const Vec2 *directions, const size_t dir_count, Vec2 *neighbours, size_t *count);
 
 #endif // AOC_H_
 
@@ -147,6 +151,31 @@ bool aoc_grid_find_at_row(const Grid *grid, size_t r, const char chr, Vec2 *out)
       return true;
     }
   }
+  return false;
+}
+
+bool aoc_get_neighbours(const Grid *grid, Vec2 pos, const char wall, const Vec2 *directions, const size_t dir_count, Vec2 *neighbours, size_t *count) {
+  if (!grid || !neighbours || !count) return false;
+  size_t n = 0;
+  size_t i = 0;
+
+  for (i = 0; i < dir_count; i++) {
+    char cell;
+    Vec2 new_pos = {pos.r + directions[i].r, pos.c + directions[i].c};
+
+    if (aoc_grid_get_at(grid, new_pos.r, new_pos.c, &cell) && cell != wall) {
+      neighbours[n++] = new_pos;
+    }
+  }
+
+  *count = n;
+  return n > 0;
+}
+
+bool aoc_find_shortest_path(const Grid *grid, Vec2 start, Vec2 end, char **out)
+{
+  // implement dijkstra
+  
   return false;
 }
 

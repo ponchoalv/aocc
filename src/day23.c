@@ -26,9 +26,17 @@ int main() {
   size_t c = 0;
   char old = '\0';
 
+  size_t count_neighbours = 0;
+  Vec2 neighbours[4] = {0};
+  size_t i = 0;
+  aoc_get_neighbours(&grid, pos_dot, '#', all_directions, 4, neighbours, &count_neighbours);
+  for (i = 0; i < count_neighbours; i++) {
+    printf("neighbour %zu: r:%zu, c:%zu\n", i, neighbours[i].r, neighbours[i].c);
+  }
+
   printf("old line: ");
   for (c = 0; c < 23; c++) {
-    old = aoc_grid_set(&grid, 0, c, 'Z');
+    old = aoc_grid_set(&grid, 3, c, 'Z');
     printf("%c", old);
   }
   printf("\n\n");

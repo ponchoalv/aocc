@@ -54,20 +54,16 @@ int main(int argc, char **argv) {
   // own abstraction on top of Nob_Cmd.
   nob_cc(&cmd);
   nob_cc_flags(&cmd);
-  nob_cmd_append(&cmd, "-I.", "-I" BUILD_FOLDER);
-  nob_cc_output(&cmd, BUILD_FOLDER "day1");
-  nob_cc_inputs(&cmd, SRC_FOLDER "day1.c");
+  nob_cc_output(&cmd, BUILD_FOLDER "day23");
+  nob_cc_inputs(&cmd, SRC_FOLDER "day23.c");
 
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;
 
-  cmd.count = 0;
-
-  nob_cmd_append(&cmd, BUILD_FOLDER "day1");
+  nob_cmd_append(&cmd, BUILD_FOLDER "day23");
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;
-
   return 0;
 }
