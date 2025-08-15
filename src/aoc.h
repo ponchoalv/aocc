@@ -116,7 +116,7 @@ void aoc_grid_print(const Grid *grid)
     {
       if (aoc_grid_get_at(grid, r, c, &found))
       {
-        putchar(fqound);
+        putchar(found);
       }
     }
     putchar('\n');
