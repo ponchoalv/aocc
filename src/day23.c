@@ -3,7 +3,7 @@
 
 int main() {
   int result = 0;
-  Grid grid = {0};
+  AOC_Grid grid = {0};
 
   result = aoc_parse_grid_from_input(&grid, "input.txt");
 
@@ -14,32 +14,41 @@ int main() {
   printf("rows: %zu, chars: %zu\n", grid.r, grid.c);
   aoc_grid_print(&grid);
   printf("\n");
+  
+  AOC_Vec2 start_pos = {0};
+  aoc_grid_find(&grid, '.', &start_pos);
+  printf("pos were dot was found r:%zu, c:%zu\n", start_pos.r, start_pos.c);
 
-  Vec2 pos_dot = {0};
-  aoc_grid_find(&grid, 'v', &pos_dot);
-  printf("pos were dot was found r:%zu, c:%zu\n", pos_dot.r, pos_dot.c);
+  AOC_Vec2 dest_pos = {0};
+  aoc_grid_find_at_row(&grid, grid.r - 1, '.', &dest_pos);
+  printf("pos were dot was found r:%zu, c:%zu\n", dest_pos.r, dest_pos.c);
 
-  char found;
-  aoc_grid_get_at(&grid, pos_dot.r, pos_dot.c, &found);
-  printf("char found at r:%zu,c:%zu is %c\n", pos_dot.r, pos_dot.c, found);
+  char path[400] = {0};
 
-  size_t c = 0;
-  char old = '\0';
+  size_t count = aoc_grid_path_find(&grid, start_pos, dest_pos, path);
 
-  size_t count_neighbours = 0;
-  Vec2 neighbours[4] = {0};
-  size_t i = 0;
-  aoc_get_neighbours(&grid, pos_dot, '#', all_directions, 4, neighbours, &count_neighbours);
-  for (i = 0; i < count_neighbours; i++) {
-    printf("neighbour %zu: r:%zu, c:%zu\n", i, neighbours[i].r, neighbours[i].c);
-  }
+  printf("path found: %s with size: %zu\n", path, count);
+  /* size_t c = 0;
+  *  char old = '\0';
+  */
 
-  printf("old line: ");
-  for (c = 0; c < 23; c++) {
-    old = aoc_grid_set(&grid, 3, c, 'Z');
-    printf("%c", old);
-  }
-  printf("\n\n");
+  /* AOC_Vec2 neighbours[4] = {0};
+  *   size_t i = 0;
+  *   pos_dot.r = 0;
+  *   pos_dot.c = 1;
+  *   size_t neighbour_count = aoc_get_neighbours(&grid, pos_dot, "#O", all_directions, 4, neighbours);
+  *   for (i = 0; i < neighbour_count; i++) {
+  *     printf("neighbour %zu: r:%zu, c:%zu\n", i, neighbours[i].r, neighbours[i].c);
+  *   }
+  * */
+
+  /* printf("old line: ");
+  *  for (c = 0; c < 23; c++) {
+  *    old = aoc_grid_set(&grid, 3, c, 'Z');
+  *    printf("%c", old);
+  *  }
+  *  printf("\n\n"); 
+  * */
 
   aoc_grid_print(&grid);
 clean:

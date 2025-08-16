@@ -1,6 +1,7 @@
 {
     "files.associations": {
         "aoc.h": "c",
-        "ctype.h": "c"
+        "ctype.h": "c",
+        "__config": "c"
     }
 }

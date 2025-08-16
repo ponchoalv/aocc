@@ -84,20 +84,20 @@ char *string_parse(const char *fname, const char *skip, Arena *arena) {
 typedef struct {
     long r;
     long c;
-} Vec2;
+} AOC_Vec2;
 typedef struct {
     long rows;
     long cols;
     char *data;
-} Grid;
-Grid grid_create(long rows, long cols, char chr, Arena *arena) {
-    Grid grid = {.rows = rows, .cols = cols};
+} AOC_Grid;
+AOC_Grid grid_create(long rows, long cols, char chr, Arena *arena) {
+    AOC_Grid grid = {.rows = rows, .cols = cols};
     grid.data = calloc(arena, grid.data, (grid.rows * grid.cols) + 1);
     memset(grid.data, chr, grid.rows * grid.cols);
     return grid;
 }
-Grid grid_parse(const char *fname, Arena *arena) {
-    Grid grid = {};
+AOC_Grid grid_parse(const char *fname, Arena *arena) {
+    AOC_Grid grid = {};
     grid.data = calloc(arena, grid.data, 1);
     FILE *file = fopen(fname, "r");
     assert(file);
@@ -115,13 +115,13 @@ Grid grid_parse(const char *fname, Arena *arena) {
     fclose(file);
     return grid;
 }
-char grid_get(const Grid *grid, long r, long c) {
+char grid_get(const AOC_Grid *grid, long r, long c) {
     if (r < 0 || grid->rows <= r || c < 0 || grid->cols <= c) {
         return 0;
     }
     return grid->data[(r * grid->cols) + c];
 }
-char grid_set(Grid *grid, long r, long c, char chr) {
+char grid_set(AOC_Grid *grid, long r, long c, char chr) {
     if (r < 0 || grid->rows <= r || c < 0 || grid->cols <= c) {
         return 0;
     }
@@ -129,17 +129,17 @@ char grid_set(Grid *grid, long r, long c, char chr) {
     grid->data[(r * grid->cols) + c] = chr;
     return old;
 }
-Vec2 grid_find(const Grid *grid, char chr) {
+AOC_Vec2 grid_find(const AOC_Grid *grid, char chr) {
     for (long r = 0; r < grid->rows; r++) {
         for (long c = 0; c < grid->cols; c++) {
             if (grid->data[(r * grid->cols) + c] == chr) {
-                return (Vec2){r, c};
+                return (AOC_Vec2){r, c};
             }
         }
     }
-    return (Vec2){-1, -1};
+    return (AOC_Vec2){-1, -1};
 }
-void grid_print(const Grid *grid) {
+void grid_print(const AOC_Grid *grid) {
     for (long r = 0; r < grid->rows; r++) {
         for (long c = 0; c < grid->cols; c++) {
             putchar(grid_get(grid, r, c));
@@ -147,7 +147,7 @@ void grid_print(const Grid *grid) {
         putchar('\n');
     }
 }
-void grid_write(const Grid *grid, const char *path) {
+void grid_write(const AOC_Grid *grid, const char *path) {
     char fname[bufsize];
     sprintf(fname, "%s.pgm", path);
     FILE *file = fopen(fname, "wb");
