@@ -11,6 +11,9 @@ int main() {
     goto clean;
   }
 
+  AOC_Grid grid2 = aoc_grid_create(5, 5, '#');
+  aoc_grid_print(&grid2);
+
   printf("rows: %zu, chars: %zu\n", grid.r, grid.c);
   aoc_grid_print(&grid);
   printf("\n");
@@ -23,11 +26,16 @@ int main() {
   aoc_grid_find_at_row(&grid, grid.r - 1, '.', &dest_pos);
   printf("pos were dot was found r:%zu, c:%zu\n", dest_pos.r, dest_pos.c);
 
-  char path[400] = {0};
+  char **all_paths = NULL;
 
-  size_t count = aoc_grid_path_find(&grid, start_pos, dest_pos, path);
+  size_t count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &all_paths);
 
-  printf("path found: %s with size: %zu\n", path, count);
+  printf("Found %zu paths:\n", count);
+  for (size_t i = 0; i < count; i++) {
+    printf("Path %zu: %s\n", i + 1, all_paths[i]);
+    free(all_paths[i]); // Free each path string
+  }
+  free(all_paths); // Free the array of pointers
   /* size_t c = 0;
   *  char old = '\0';
   */
