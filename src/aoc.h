@@ -29,6 +29,19 @@ typedef struct
   int dc;
 } AOC_Direction;
 
+/* Function pointer type for custom neighbor finding */
+typedef size_t (*aoc_get_neighbours_fn)(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
+
+/* Context structure for pathfinding configuration */
+typedef struct
+{
+  aoc_get_neighbours_fn get_neighbours; /* Custom neighbor function */
+  const char *wall_chars;               /* Characters considered as walls */
+  const AOC_Vec2 *directions;           /* Available movement directions */
+  size_t direction_count;               /* Number of directions */
+  void *user_data;                      /* User-defined data for neighbor function */
+} AOC_PathfindConfig;
+
 typedef struct AOC_QueueNode AOC_QueueNode;
 typedef struct AOC_Queue AOC_Queue;
 
@@ -56,8 +69,16 @@ bool aoc_grid_get_at(const AOC_Grid *grid, const size_t r, const size_t c, char 
 void aoc_grid_print(const AOC_Grid *grid);
 bool aoc_grid_find(const AOC_Grid *grid, char chr, AOC_Vec2 *out);
 bool aoc_grid_find_at_row(const AOC_Grid *grid, size_t r, const char chr, AOC_Vec2 *out);
-size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, char ***out);
-size_t aoc_get_neighbours(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours);
+
+/* Generic pathfinding function */
+size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, char ***out);
+
+/* Built-in neighbor functions */
+size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
+size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
+
+/* Helper functions for slope logic */
+bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir);
 
 /* AOC QUEUE FUNCTIONS */
 void aoc_queue_init(AOC_Queue *queue);
@@ -203,17 +224,25 @@ bool aoc_grid_find_at_row(const AOC_Grid *grid, size_t r, const char chr, AOC_Ve
   return false;
 }
 
-size_t aoc_get_neighbours(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours)
+/* Basic neighbor function - no special logic, just checks walls */
+size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data)
 {
+  (void)user_data; /* Unused parameter */
   if (!grid || !neighbours)
     return 0;
   size_t n = 0;
-  size_t i = 0;
   char cell;
 
-  for (i = 0; i < dir_count; i++)
+  for (size_t i = 0; i < dir_count; i++)
   {
-    AOC_Vec2 new_pos = {pos.r + directions[i].r, pos.c + directions[i].c};
+    int new_r = (int)pos.r + (int)directions[i].r;
+    int new_c = (int)pos.c + (int)directions[i].c;
+    
+    if (new_r < 0 || new_r >= (int)grid->r || new_c < 0 || new_c >= (int)grid->c)
+      continue;
+      
+    AOC_Vec2 new_pos = {(size_t)new_r, (size_t)new_c};
+    
     if (aoc_grid_get_at(grid, new_pos.r, new_pos.c, &cell) && (strchr(wall, cell) == NULL))
     {
       if (n >= dir_count)
@@ -243,15 +272,16 @@ bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
   }
 }
 
-/* Enhanced neighbor function that respects slopes and direction */
-size_t aoc_get_neighbours_with_direction(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours)
+/* Slope-aware neighbor function */
+size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data)
 {
+  (void)user_data; /* Unused parameter */
   if (!grid || !neighbours)
     return 0;
   size_t n = 0;
   char cell;
-
-  for (size_t i = 0; i < dir_count; i++)
+  size_t i = 0;
+  for (i = 0; i < dir_count; i++)
   {
     /* Calculate new position */
     int new_r = (int)pos.r + (int)directions[i].r;
@@ -282,8 +312,8 @@ size_t aoc_get_neighbours_with_direction(const AOC_Grid *grid, AOC_Vec2 pos, con
   return n;
 }
 
-/* Helper function for DFS to find all paths with direction awareness */
-void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 *current_path, size_t path_len, char ***all_paths, size_t *path_count, size_t *capacity)
+/* Helper function for DFS to find all paths with configurable neighbor logic */
+void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 *current_path, size_t path_len, char ***all_paths, size_t *path_count, size_t *capacity, const AOC_PathfindConfig *config)
 {
   /* Add current position to path */
   current_path[path_len] = current;
@@ -312,23 +342,23 @@ void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 
   /* Mark current position as visited in the grid to prevent cycles */
   char original = aoc_grid_set(grid, current.r, current.c, 'O');
   
-  /* Get valid neighbors (with direction awareness for slopes) */
+  /* Get valid neighbors using the configured neighbor function */
   AOC_Vec2 neighbors[4];
-  size_t neighbor_count = aoc_get_neighbours_with_direction(grid, current, "#O", all_directions, 4, neighbors);
+  size_t neighbor_count = config->get_neighbours(grid, current, config->wall_chars, config->directions, config->direction_count, neighbors, config->user_data);
   
   /* Recursively explore each neighbor */
   for (size_t i = 0; i < neighbor_count; i++)
   {
-    aoc_dfs_all_paths(grid, neighbors[i], end, current_path, path_len + 1, all_paths, path_count, capacity);
+    aoc_dfs_all_paths(grid, neighbors[i], end, current_path, path_len + 1, all_paths, path_count, capacity, config);
   }
   
   /* Backtrack: restore original character (this allows other paths to use this cell) */
   aoc_grid_set(grid, current.r, current.c, original);
 }
 
-size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, char ***out)
+size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, char ***out)
 {
-  if (!grid || !out)
+  if (!grid || !out || !config)
   {
     return 0;
   }
@@ -344,7 +374,7 @@ size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, char **
     return 0;
   
   /* Find all paths using DFS */
-  aoc_dfs_all_paths(grid, start, end, current_path, 0, out, &path_count, &capacity);
+  aoc_dfs_all_paths(grid, start, end, current_path, 0, out, &path_count, &capacity, config);
   
   free(current_path);
   return path_count;
