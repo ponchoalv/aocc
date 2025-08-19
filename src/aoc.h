@@ -165,7 +165,7 @@ bool aoc_grid_get_at(const AOC_Grid *grid, const size_t r, const size_t c, char 
 {
   if (grid->r <= r || grid->c <= c)
   {
-#ifdef DEBUG
+#ifdef NDEBUG
     printf("[DEBUG] r:%zu c:%zu one of both of them is/are invalid.\n", r, c);
 #endif
     return false;
@@ -275,6 +275,10 @@ void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 
     if (path_str)
     {
       snprintf(path_str, str_len, "Length: %zu steps", path_len);
+      #ifdef NDEBUG
+      printf("Found path: %s\n", path_str);
+      aoc_grid_print(grid);
+      #endif
       (*all_paths)[(*path_count)++] = path_str;
     }
     return;
