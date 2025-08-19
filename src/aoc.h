@@ -276,7 +276,6 @@ void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 
     {
       snprintf(path_str, str_len, "Length: %zu steps", path_len);
       (*all_paths)[(*path_count)++] = path_str;
-      aoc_grid_print(grid);
     }
     return;
   }
