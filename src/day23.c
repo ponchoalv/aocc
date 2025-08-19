@@ -1,6 +1,61 @@
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
 
+/* Helper function to check if movement direction is allowed on a slope */
+bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
+{
+  switch (tile)
+  {
+    case '>': return move_dir.dr == 0 && move_dir.dc == 1;  /* Right only */
+    case '<': return move_dir.dr == 0 && move_dir.dc == -1; /* Left only */
+    case '^': return move_dir.dr == -1 && move_dir.dc == 0; /* Up only */
+    case 'v': return move_dir.dr == 1 && move_dir.dc == 0;  /* Down only */
+    case '.': return true; /* Free movement on open ground */
+    case '#': return false; /* Walls block movement */
+    default: return true; /* Allow movement on other tiles */
+  }
+}
+
+/* Slope-aware neighbor function */
+size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data)
+{
+  (void)user_data; /* Unused parameter */
+  if (!grid || !neighbours)
+    return 0;
+  size_t n = 0;
+  char cell;
+  size_t i = 0;
+  for (i = 0; i < dir_count; i++)
+  {
+    /* Calculate new position */
+    int new_r = (int)pos.r + (int)directions[i].r;
+    int new_c = (int)pos.c + (int)directions[i].c;
+    
+    /* Check bounds */
+    if (new_r < 0 || new_r >= (int)grid->r || new_c < 0 || new_c >= (int)grid->c)
+      continue;
+      
+    AOC_Vec2 new_pos = {(size_t)new_r, (size_t)new_c};
+    
+    if (aoc_grid_get_at(grid, new_pos.r, new_pos.c, &cell) && (strchr(wall, cell) == NULL))
+    {
+      /* Check if movement direction is allowed on the target tile */
+      AOC_Direction move_dir = {(int)directions[i].r, (int)directions[i].c};
+      if (aoc_can_move_on_slope(cell, move_dir))
+      {
+        if (n >= dir_count)
+        {
+          fprintf(stderr, "Error: Too many neighbours found.\n");
+          return 0;
+        }
+        neighbours[n++] = new_pos;
+      }
+    }
+  }
+
+  return n;
+}
+
 int main() {
   int result = 0;
   AOC_Grid grid = {0};
