@@ -1,6 +1,7 @@
 #include <stddef.h>
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
+#include <time.h>
 
 /* Helper function to check if movement direction is allowed on a slope */
 bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
@@ -61,19 +62,20 @@ int main() {
   int result = 0;
   AOC_Grid grid = {0};
 
+  clock_t start = clock();
   result = aoc_parse_grid_from_input(&grid, "input_large.txt");
 
   if (result) {
     goto clean;
   }
 
-  AOC_Grid grid2 = aoc_grid_create(5, 5, '#');
-  aoc_grid_print(&grid2);
+  /* AOC_Grid grid2 = aoc_grid_create(5, 5, '#'); */
+  /* aoc_grid_print(&grid2); */
 
-  printf("rows: %zu, chars: %zu\n", grid.r, grid.c);
-  aoc_grid_print(&grid);
-  printf("\n");
-  
+  /* printf("rows: %zu, chars: %zu\n", grid.r, grid.c); */
+  /* aoc_grid_print(&grid); */
+  /* printf("\n"); */
+
   AOC_Vec2 start_pos = {0};
   aoc_grid_find(&grid, '.', &start_pos);
   printf("pos were dot was found r:%zu, c:%zu\n", start_pos.r, start_pos.c);
@@ -82,6 +84,12 @@ int main() {
   aoc_grid_find_at_row(&grid, grid.r - 1, '.', &dest_pos);
   printf("pos were dot was found r:%zu, c:%zu\n", dest_pos.r, dest_pos.c);
 
+  clock_t stop = clock();
+  double time_spent = (double)(stop - start) * 1000 / CLOCKS_PER_SEC;
+
+  printf("Time spent reading input %f ms\n", time_spent);
+
+  clock_t start_2 = clock();
   /* Configure pathfinding for slopes */
   AOC_PathfindConfig config = {
     .get_neighbours = aoc_get_neighbours_with_slopes,
@@ -97,29 +105,37 @@ int main() {
   size_t count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &config, &all_paths);
 
   printf("Found %zu paths:\n", count);
-  /* size_t max_path = 0; */
   /* for (size_t i = 0; i < count; i++) { */
   /*   printf("Path %zu: Lenght: %zu\n", i + 1, all_paths[i]); */
   /* } */
 
+  size_t max_path = 0;
   aoc_da_foreach(size_t, it, &all_paths) {
-    printf("path lenght: %zu\n", *it);
+    /* printf("path lenght: %zu\n", *it); */
+    if (*it > max_path) {
+      max_path = *it;
+    }
   }
 
+  printf("Max path length: %zu\n", max_path);
+
+  clock_t end_2 = clock();
+  double time_spent_2 = (double)(end_2 - start_2) * 1000 / CLOCKS_PER_SEC;
+  printf("Time spent solving %f ms\n", time_spent_2);
   aoc_da_free(all_paths); /* Free the array of pointers */
 
   /* Example: Using basic neighbor function (no slopes) */
   /* printf("\n--- Without slope constraints ---\n"); */
-  /* AOC_PathfindConfig basic_config = { */
-  /*   .get_neighbours = aoc_get_neighbours_basic, */
-  /*   .wall_chars = "#O", */
-  /*   .directions = all_directions, */
-  /*   .direction_count = 4, */
-  /*   .user_data = NULL */
-  /* }; */
+  AOC_PathfindConfig basic_config = {
+    .get_neighbours = aoc_get_neighbours_basic,
+    .wall_chars = "#O",
+    .directions = all_directions,
+    .direction_count = 4,
+    .user_data = NULL
+  };
 
-  /* char **basic_paths = NULL; */
-  /* size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths); */
+  AOC_Path_leghts basic_paths = {0};
+  size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths);
 
   /* printf("Found %zu paths (without slopes):\n", basic_count); */
   /* for (size_t i = 0; i < basic_count; i++) { */

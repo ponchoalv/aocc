@@ -52,7 +52,8 @@ int main(int argc, char **argv) {
   // specific compiler. They are verify basic and not particularly flexible, but
   // you can redefine them if you need to or not use them at all and create your
   // own abstraction on top of Nob_Cmd.
-  nob_cc(&cmd);
+  nob_cmd_append(&cmd, "clang");
+
   nob_cc_flags(&cmd);
   nob_cc_output(&cmd, BUILD_FOLDER "day23");
   nob_cc_inputs(&cmd, SRC_FOLDER "day23.c");
