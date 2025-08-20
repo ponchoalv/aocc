@@ -384,7 +384,7 @@ NOBDEF bool nob_delete_file(const char *path);
 // Numbers xs = {0};
 //
 // nob_da_append(&xs, 69);
-// nob_da_append(&xs, 420);
+// nobc_da_append(&xs, 420);
 // nob_da_append(&xs, 1337);
 //
 // nob_da_foreach(int, x, &xs) {

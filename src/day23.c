@@ -1,3 +1,4 @@
+#include <stddef.h>
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
 
@@ -60,7 +61,7 @@ int main() {
   int result = 0;
   AOC_Grid grid = {0};
 
-  result = aoc_parse_grid_from_input(&grid, "input.txt");
+  result = aoc_parse_grid_from_input(&grid, "input_large.txt");
 
   if (result) {
     goto clean;
@@ -90,37 +91,63 @@ int main() {
     .user_data = NULL
   };
 
-  char **all_paths = NULL;
+  AOC_Path_leghts all_paths = {0};
+  /* memset(all_paths, 0, 1000); */
+
   size_t count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &config, &all_paths);
 
   printf("Found %zu paths:\n", count);
-  for (size_t i = 0; i < count; i++) {
-    printf("Path %zu: %s\n", i + 1, all_paths[i]);
-    free(all_paths[i]); /* Free each path string */
+  /* size_t max_path = 0; */
+  /* for (size_t i = 0; i < count; i++) { */
+  /*   printf("Path %zu: Lenght: %zu\n", i + 1, all_paths[i]); */
+  /* } */
+
+  aoc_da_foreach(size_t, it, &all_paths) {
+    printf("path lenght: %zu\n", *it);
   }
-  free(all_paths); /* Free the array of pointers */
+
+  aoc_da_free(all_paths); /* Free the array of pointers */
 
   /* Example: Using basic neighbor function (no slopes) */
-  printf("\n--- Without slope constraints ---\n");
-  AOC_PathfindConfig basic_config = {
-    .get_neighbours = aoc_get_neighbours_basic,
-    .wall_chars = "#O",
-    .directions = all_directions,
-    .direction_count = 4,
-    .user_data = NULL
-  };
+  /* printf("\n--- Without slope constraints ---\n"); */
+  /* AOC_PathfindConfig basic_config = { */
+  /*   .get_neighbours = aoc_get_neighbours_basic, */
+  /*   .wall_chars = "#O", */
+  /*   .directions = all_directions, */
+  /*   .direction_count = 4, */
+  /*   .user_data = NULL */
+  /* }; */
 
-  char **basic_paths = NULL;
-  size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths);
+  /* char **basic_paths = NULL; */
+  /* size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths); */
 
-  printf("Found %zu paths (without slopes):\n", basic_count);
-  for (size_t i = 0; i < basic_count; i++) {
-    printf("Path %zu: %s\n", i + 1, basic_paths[i]);
-    free(basic_paths[i]);
-  }
-  free(basic_paths);
+  /* printf("Found %zu paths (without slopes):\n", basic_count); */
+  /* for (size_t i = 0; i < basic_count; i++) { */
+  /*   printf("Path %zu: %s\n", i + 1, basic_paths[i]); */
+  /*   free(basic_paths[i]); */
+  /* } */
+  /* free(basic_paths); */
+  /* aoc_grid_print(&grid); */
 
-  aoc_grid_print(&grid);
+  /* typedef struct { */
+  /*   size_t count; */
+  /*   size_t capacity; */
+  /*   char **items; */
+  /* } DaPepe; */
+
+  /* DaPepe dapepe = {0}; */
+
+  /* aoc_da_append(&dapepe, "Something here 0"); */
+  /* aoc_da_append(&dapepe, "Something here 1"); */
+  /* aoc_da_append(&dapepe, "Something here 2"); */
+  /* aoc_da_append(&dapepe, "Something here 3"); */
+
+  /* aoc_da_foreach(char*, algo, &dapepe) { */
+  /*   printf("%s\n", *algo); */
+  /* } */
+
+  /* aoc_da_free(dapepe); */
+
 clean:
   aoc_grid_destroy(&grid);
   return result;

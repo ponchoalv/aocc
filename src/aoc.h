@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/errno.h>
+#include <assert.h>
 #define MAX_INPUT_FAILED 50
 #define all_directions ((AOC_Vec2[]){{-1, 0}, {1, 0}, {0, -1}, {0, 1}})
 
@@ -13,8 +14,9 @@ typedef struct
 {
   size_t c;
   size_t r;
-  size_t size;
-  char *data;
+  size_t count;
+  size_t capacity;
+  char *items;
 } AOC_Grid;
 
 typedef struct
@@ -28,6 +30,14 @@ typedef struct
   int dr;
   int dc;
 } AOC_Direction;
+
+
+typedef struct
+{
+  size_t count;
+  size_t capacity;
+  size_t *items;
+} AOC_Path_leghts;
 
 /* Function pointer type for custom neighbor finding */
 typedef size_t (*aoc_get_neighbours_fn)(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
@@ -71,7 +81,7 @@ bool aoc_grid_find(const AOC_Grid *grid, char chr, AOC_Vec2 *out);
 bool aoc_grid_find_at_row(const AOC_Grid *grid, size_t r, const char chr, AOC_Vec2 *out);
 
 /* Generic pathfinding function */
-size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, char ***out);
+size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, AOC_Path_leghts *out);
 
 /* Built-in neighbor functions */
 size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
@@ -84,6 +94,86 @@ size_t aoc_queue_size(const AOC_Queue *queue);
 bool aoc_queue_is_empty(const AOC_Queue *queue);
 void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node);
 
+/* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
+#ifndef AOC_DA_INIT_CAP
+#define AOC_DA_INIT_CAP 256
+#endif
+
+#define aoc_da_reserve(da, expected_capacity)                          \
+  do {                                                                 \
+    if ((expected_capacity) > (da)->capacity) {                        \
+      if ((da)->capacity == 0) {                                       \
+        (da)->capacity = AOC_DA_INIT_CAP;                              \
+      }                                                                \
+      while ((expected_capacity) > (da)->capacity) {                   \
+        (da)->capacity *= 2;                                           \
+      }                                                                \
+      (da)->items =                                                    \
+          realloc((da)->items, (da)->capacity * sizeof(*(da)->items)); \
+      assert((da)->items != NULL && "No more ram for you");            \
+    }                                                                  \
+  } while (0)
+
+
+/* Append an item to a dynamic array */
+#define aoc_da_append(da, item)                                        \
+  do {                                                                 \
+    aoc_da_reserve((da), (da)->count + 1);                             \
+    (da)->items[(da)->count++] = (item);                               \
+  } while (0)
+
+#define aoc_da_free(da) free((da).items)
+
+/* Append several items to a dynamic array */
+#define aoc_da_append_many(da, new_items, new_items_count)             \
+  do {                                                                 \
+    aoc_da_reserve((da), (da)->count + (new_items_count));             \
+    memcpy((da)->items + (da)->count, (new_items),                     \
+           (new_items_count) * sizeof(*(da)->items));                  \
+    (da)->count += (new_items_count);                                  \
+  } while (0)
+
+#define aoc_da_resize(da, new_size)                                    \
+  do {                                                                 \
+    aoc_da_reserve((da), new_size);                                    \
+    (da)->count = (new_size);                                          \
+  } while (0)
+
+#define aoc_da_last(da)                                                \
+  (da)->items[(assert((da)->count > 0), (da)->count - 1)]
+
+#define aoc_da_remove_unordered(da, i)                                 \
+  do {                                                                 \
+    size_t j = (i);                                                    \
+    assert(j < (da)->count);                                           \
+    (da)->items[j] = (da)->items[--(da)->count];                       \
+  } while (0)
+
+/* Foreach over Dynamic Arrays. Example: */
+/* ```c */
+/* typedef struct { */
+/*     int *items; */
+/*     size_t count; */
+/*     size_t capacity; */
+/* } Numbers; */
+
+/* Numbers xs = {0}; */
+
+/* aoc_da_append(&xs, 69); */
+/* aoc_da_append(&xs, 420); */
+/* aoc_da_append(&xs, 1337); */
+
+/* aoc_da_foreach(int, x, &xs) { */
+/*     // `x` here is a pointer to the current element. You can get its index by */
+/*     taking a difference */
+/*     // between `x` and the start of the array which is `x.items`. */
+/*     size_t index = x - xs.items; */
+/*     printf("%zu: %d", index, *x); */
+/* } */
+/* ``` */
+#define aoc_da_foreach(Type, it, da)                                   \
+  for (Type *it = (da)->items; it < (da)->items + (da)->count; ++it)
+
 #endif /* AOC_H_ */
 
 #ifdef AOC_IMPLEMENTATION
@@ -92,9 +182,9 @@ AOC_Grid aoc_grid_create(size_t r, size_t c, char elem)
   AOC_Grid grid;
   grid.r = r;
   grid.c = c;
-  grid.size = 0;
-  grid.data = calloc(r * c, sizeof(elem));
-  memset(grid.data, elem, r * c);
+  grid.count = 0;
+  grid.items = calloc(r * c, sizeof(elem));
+  memset(grid.items, elem, r * c);
   return grid;
 }
 
@@ -139,12 +229,12 @@ clean:
 
 bool aoc_grid_append(AOC_Grid *grid, const char elem)
 {
-  void *tmp = realloc(grid->data, (grid->size + 1) * sizeof(elem));
+  void *tmp = realloc(grid->items, (grid->count + 1) * sizeof(elem));
   if (!tmp)
     return false;
-  grid->data = tmp;
-  grid->data[grid->size] = elem;
-  grid->size++;
+  grid->items = tmp;
+  grid->items[grid->count] = elem;
+  grid->count++;
   return true;
 }
 
@@ -154,12 +244,12 @@ char aoc_grid_set(AOC_Grid *grid, size_t r, size_t c, char chr)
   {
     return 0;
   }
-  char old = grid->data[(r * grid->c) + c];
-  grid->data[(r * grid->c) + c] = chr;
+  char old = grid->items[(r * grid->c) + c];
+  grid->items[(r * grid->c) + c] = chr;
   return old;
 }
 
-void aoc_grid_destroy(AOC_Grid *grid) { free(grid->data); }
+void aoc_grid_destroy(AOC_Grid *grid) { free(grid->items); }
 
 bool aoc_grid_get_at(const AOC_Grid *grid, const size_t r, const size_t c, char *out)
 {
@@ -171,7 +261,7 @@ bool aoc_grid_get_at(const AOC_Grid *grid, const size_t r, const size_t c, char 
     return false;
   }
 
-  *out = grid->data[(r * grid->c) + c];
+  *out = grid->items[(r * grid->c) + c];
   return true;
 }
 
@@ -211,7 +301,7 @@ bool aoc_grid_find_at_row(const AOC_Grid *grid, size_t r, const char chr, AOC_Ve
   size_t c = 0;
   for (c = 0; c < grid->c; c++)
   {
-    if (grid->data[(r * grid->c) + c] == chr)
+    if (grid->items[(r * grid->c) + c] == chr)
     {
       *out = (AOC_Vec2){r, c};
       return true;
@@ -254,7 +344,7 @@ size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *
 }
 
 /* Helper function for DFS to find all paths with configurable neighbor logic */
-void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 *current_path, size_t path_len, char ***all_paths, size_t *path_count, size_t *capacity, const AOC_PathfindConfig *config)
+void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 *current_path, size_t path_len, AOC_Path_leghts *all_paths, size_t *path_count, const AOC_PathfindConfig *config)
 {
   /* Add current position to path */
   current_path[path_len] = current;
@@ -262,25 +352,19 @@ void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 
   /* Check if we reached the destination */
   if (current.r == end.r && current.c == end.c)
   {
-    /* Found a complete path, store it */
-    if (*path_count >= *capacity)
-    {
-      *capacity = (*capacity == 0) ? 10 : (*capacity * 2);
-      *all_paths = realloc(*all_paths, *capacity * sizeof(char*));
-    }
-    
+
+    #ifdef NDEBUG
     /* Convert path to simple string with length info */
     size_t str_len = 100; /* Simple format: "Length: X, Path: ..." */
     char *path_str = malloc(str_len);
     if (path_str)
     {
       snprintf(path_str, str_len, "Length: %zu steps", path_len);
-      #ifdef NDEBUG
       printf("Found path: %s\n", path_str);
       aoc_grid_print(grid);
-      #endif
-      (*all_paths)[(*path_count)++] = path_str;
     }
+    #endif
+    aoc_da_append(all_paths, path_len);
     return;
   }
   
@@ -294,14 +378,14 @@ void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, AOC_Vec2 
   /* Recursively explore each neighbor */
   for (size_t i = 0; i < neighbor_count; i++)
   {
-    aoc_dfs_all_paths(grid, neighbors[i], end, current_path, path_len + 1, all_paths, path_count, capacity, config);
+    aoc_dfs_all_paths(grid, neighbors[i], end, current_path, path_len + 1, all_paths, path_count, config);
   }
   
   /* Backtrack: restore original character (this allows other paths to use this cell) */
   aoc_grid_set(grid, current.r, current.c, original);
 }
 
-size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, char ***out)
+size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const AOC_PathfindConfig *config, AOC_Path_leghts *out)
 {
   if (!grid || !out || !config)
   {
@@ -309,17 +393,15 @@ size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const A
   }
   
   /* Initialize output array */
-  *out = NULL;
   size_t path_count = 0;
-  size_t capacity = 0;
   
   /* Create temporary path array */
-  AOC_Vec2 *current_path = malloc(grid->size * sizeof(AOC_Vec2));
+  AOC_Vec2 *current_path = malloc(grid->count * sizeof(AOC_Vec2));
   if (!current_path)
     return 0;
   
   /* Find all paths using DFS */
-  aoc_dfs_all_paths(grid, start, end, current_path, 0, out, &path_count, &capacity, config);
+  aoc_dfs_all_paths(grid, start, end, current_path, 0, out, &path_count, config);
   
   free(current_path);
   return path_count;
