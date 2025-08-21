@@ -59,11 +59,12 @@ size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const 
 }
 
 int main() {
+  Arena arena = arena_create(150 * mega_byte);
   int result = 0;
   AOC_Grid grid = {0};
 
   clock_t start = clock();
-  result = aoc_parse_grid_from_input(&grid, "input_large.txt");
+  result = aoc_parse_grid_from_input(&grid, "input_large.txt", &arena);
 
   if (result) {
     goto clean;
@@ -99,31 +100,16 @@ int main() {
     .user_data = NULL
   };
 
-  AOC_Path_leghts all_paths = {0};
-  /* memset(all_paths, 0, 1000); */
-
-  size_t count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &config, &all_paths);
-
-  printf("Found %zu paths:\n", count);
-  /* for (size_t i = 0; i < count; i++) { */
-  /*   printf("Path %zu: Lenght: %zu\n", i + 1, all_paths[i]); */
-  /* } */
-
-  size_t max_path = 0;
-  aoc_da_foreach(size_t, it, &all_paths) {
-    /* printf("path lenght: %zu\n", *it); */
-    if (*it > max_path) {
-      max_path = *it;
-    }
-  }
+  size_t max_path = aoc_grid_max_path_find(&grid, start_pos, dest_pos, &config);
 
   printf("Max path length: %zu\n", max_path);
 
   clock_t end_2 = clock();
   double time_spent_2 = (double)(end_2 - start_2) * 1000 / CLOCKS_PER_SEC;
   printf("Time spent solving %f ms\n", time_spent_2);
-  aoc_da_free(all_paths); /* Free the array of pointers */
+  /* aoc_da_free(all_paths); /\* Free the array of pointers *\/ */
 
+  clock_t start_3 = clock();
   /* Example: Using basic neighbor function (no slopes) */
   /* printf("\n--- Without slope constraints ---\n"); */
   AOC_PathfindConfig basic_config = {
@@ -131,12 +117,16 @@ int main() {
     .wall_chars = "#O",
     .directions = all_directions,
     .direction_count = 4,
-    .user_data = NULL
+    .user_data = NULL // dictCreate(DictVec2Ops, DictSizeTOps)
   };
 
-  AOC_Path_leghts basic_paths = {0};
-  size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths);
+  max_path = aoc_grid_max_path_find(&grid, start_pos, dest_pos, &basic_config);
 
+  printf("Max path length: %zu\n", max_path);
+
+  clock_t end_3 = clock();
+  double time_spent_3 = (double)(end_3 - start_3) * 1000 / CLOCKS_PER_SEC;
+  printf("Time spent solving %f ms\n", time_spent_3);
   /* printf("Found %zu paths (without slopes):\n", basic_count); */
   /* for (size_t i = 0; i < basic_count; i++) { */
   /*   printf("Path %zu: %s\n", i + 1, basic_paths[i]); */
