@@ -245,9 +245,14 @@ bool aoc_grid_append(AOC_Grid *grid, const char elem, Arena *arena)
   if (grid->count >= grid->capacity)
   {
     size_t new_capacity = grid->capacity ? grid->capacity * 2 : AOC_DA_INIT_CAP;
-    void *tmp = realloc(arena, grid->items, new_capacity);
+    
+    char *tmp = realloc(arena, grid->items, new_capacity);
     if (!tmp)
+    {
+      printf("ERROR: Grid allocation failed! arena=%p, items=%p, new_capacity=%zu\n",
+             (void*)arena, (void*)grid->items, new_capacity);
       return false;
+    }
     grid->items = tmp;
     grid->capacity = new_capacity;
   }
@@ -267,13 +272,16 @@ char aoc_grid_set(AOC_Grid *grid, size_t r, size_t c, char chr) {
   return old;
 }
 
-void aoc_grid_destroy(AOC_Grid *grid) { free(grid->items); }
+void aoc_grid_destroy(AOC_Grid *grid) { 
+  /* Arena memory is freed when arena is destroyed, no individual free needed */
+  (void)grid;
+}
 
 bool aoc_grid_get_at(const AOC_Grid *grid, const size_t r, const size_t c, char *out)
 {
   if (grid->r <= r || grid->c <= c)
   {
-#ifdef NDEBUG
+#ifndef NDEBUG
     printf("[DEBUG] r:%zu c:%zu one of both of them is/are invalid.\n", r, c);
 #endif
     return false;
