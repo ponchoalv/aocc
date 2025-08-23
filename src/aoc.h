@@ -8,6 +8,7 @@
 #include <sys/errno.h>
 #include <assert.h>
 #include <stddef.h>
+#define ARENA_IMPLEMENTATION
 #include "arena.h"
 #define MAX_INPUT_FAILED 50
 #define all_directions ((AOC_Vec2[]){{-1, 0}, {1, 0}, {0, -1}, {0, 1}})
@@ -95,7 +96,6 @@ AOC_QueueNode *aoc_queue_peek(const AOC_Queue *queue);
 size_t aoc_queue_size(const AOC_Queue *queue);
 bool aoc_queue_is_empty(const AOC_Queue *queue);
 void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node);
-
 
 /* memory management */
 static const long mega_byte = 1 << 20;
@@ -245,16 +245,13 @@ bool aoc_grid_append(AOC_Grid *grid, const char elem, Arena *arena)
   if (grid->count >= grid->capacity)
   {
     size_t new_capacity = grid->capacity ? grid->capacity * 2 : AOC_DA_INIT_CAP;
-    void *tmp = realloc(arena, grid->items, new_capacity * sizeof(elem));
+    void *tmp = realloc(arena, grid->items, new_capacity);
     if (!tmp)
       return false;
     grid->items = tmp;
     grid->capacity = new_capacity;
   }
-  void *tmp = realloc(arena, grid->items, (grid->count + 1) * sizeof(elem));
-  if (!tmp)
-    return false;
-  grid->items = tmp;
+  
   grid->items[grid->count] = elem;
   grid->count++;
   return true;
@@ -420,61 +417,61 @@ size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const A
   return path_count;
 }
 
-void aoc_queue_init(AOC_Queue *queue)
-{
-  queue->head = NULL;
-  queue->tail = NULL;
-  queue->size = 0;
-}
+// void aoc_queue_init(AOC_Queue *queue)
+// {
+//   queue->head = NULL;
+//   queue->tail = NULL;
+//   queue->size = 0;
+// }
 
-AOC_QueueNode *aoc_queue_peek(const AOC_Queue *queue)
-{
-  if (queue->head == NULL)
-  {
-    return NULL;
-  }
-  return queue->head;
-}
+// AOC_QueueNode *aoc_queue_peek(const AOC_Queue *queue)
+// {
+//   if (queue->head == NULL)
+//   {
+//     return NULL;
+//   }
+//   return queue->head;
+// }
 
-AOC_QueueNode *aoc_queue_pop(AOC_Queue *queue)
-{
-  if (queue->head == NULL)
-  {
-    return NULL;
-  }
+// AOC_QueueNode *aoc_queue_pop(AOC_Queue *queue)
+// {
+//   if (queue->head == NULL)
+//   {
+//     return NULL;
+//   }
 
-  AOC_QueueNode *node = queue->head;
-  queue->head = queue->head->next;
-  if (queue->head == NULL)
-  {
-    queue->tail = NULL;
-  }
-  queue->size--;
-  return node;
-}
+//   AOC_QueueNode *node = queue->head;
+//   queue->head = queue->head->next;
+//   if (queue->head == NULL)
+//   {
+//     queue->tail = NULL;
+//   }
+//   queue->size--;
+//   return node;
+// }
 
-size_t aoc_queue_size(const AOC_Queue *queue)
-{
-  return queue->size;
-}
+// size_t aoc_queue_size(const AOC_Queue *queue)
+// {
+//   return queue->size;
+// }
 
-bool aoc_queue_is_empty(const AOC_Queue *queue)
-{
-  return queue->size == 0;
-}
+// bool aoc_queue_is_empty(const AOC_Queue *queue)
+// {
+//   return queue->size == 0;
+// }
 
-void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node)
-{
-  if (queue->tail)
-  {
-    queue->tail->next = node;
-  }
-  else
-  {
-    queue->head = node;
-  }
-  queue->tail = node;
-  queue->size++;
-}
+// void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node)
+// {
+//   if (queue->tail)
+//   {
+//     queue->tail->next = node;
+//   }
+//   else
+//   {
+//     queue->head = node;
+//   }
+//   queue->tail = node;
+//   queue->size++;
+// }
 
 #endif /* AOC_IMPLEMENTATION */
