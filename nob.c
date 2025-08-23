@@ -27,6 +27,7 @@
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
+#define AOC_DAY "day24"
 
 int main(int argc, char **argv) {
   // This line enables the self-rebuilding. It detects when nob.c is updated and
@@ -55,14 +56,14 @@ int main(int argc, char **argv) {
   nob_cmd_append(&cmd, "clang");
 
   nob_cc_flags(&cmd);
-  nob_cc_output(&cmd, BUILD_FOLDER "day23");
-  nob_cc_inputs(&cmd, SRC_FOLDER "day23.c");
+  nob_cc_output(&cmd, BUILD_FOLDER AOC_DAY);
+  nob_cc_inputs(&cmd, SRC_FOLDER AOC_DAY ".c");
 
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;
 
-  nob_cmd_append(&cmd, BUILD_FOLDER "day23");
+  nob_cmd_append(&cmd, BUILD_FOLDER AOC_DAY);
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;

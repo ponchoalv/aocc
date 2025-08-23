@@ -100,7 +100,18 @@ int main() {
     .user_data = NULL
   };
 
-  size_t max_path = aoc_grid_max_path_find(&grid, start_pos, dest_pos, &config);
+  AOC_Path_leghts all_paths = {0};
+
+  size_t count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &config, &all_paths, &arena);
+
+  printf("Found %zu paths:\n", count);
+
+  size_t max_path = 0;
+  aoc_da_foreach(size_t, it, &all_paths) {
+    if (*it > max_path) {
+      max_path = *it;
+    }
+  }
 
   printf("Max path length: %zu\n", max_path);
 
@@ -120,7 +131,16 @@ int main() {
     .user_data = NULL // dictCreate(DictVec2Ops, DictSizeTOps)
   };
 
-  max_path = aoc_grid_max_path_find(&grid, start_pos, dest_pos, &basic_config);
+  AOC_Path_leghts basic_paths = {0};
+  size_t basic_count = aoc_grid_paths_find(&grid, start_pos, dest_pos, &basic_config, &basic_paths, &arena);
+  printf("Found %zu paths:\n", basic_count);
+
+  max_path = 0;
+  aoc_da_foreach(size_t, it, &basic_paths) {
+    if (*it > max_path) {
+      max_path = *it;
+    }
+  }
 
   printf("Max path length: %zu\n", max_path);
 
