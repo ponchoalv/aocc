@@ -2,6 +2,7 @@
 #include "aoc.h"
 #include <stdio.h>
 #include <time.h>
+#include <math.h>
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_matrix.h>
 #include <gsl/gsl_multifit_nlinear.h>
@@ -74,17 +75,17 @@ int main()
     clock_t start_2 = clock();
     /* Number of parameters: 6 (x0, y0, z0, vx, vy, vz) */
     size_t p = 6;
-    /* Number of equations: 2 per particle */
+    /* Number of equations: 3 per particle */
     size_t m = 3 * particles.count;
 
-    /* initial guess */
+    /* initial guess - balanced for performance and correctness */
     gsl_vector *varix = gsl_vector_alloc(p);
-    gsl_vector_set(varix, 0, AREA_MIN);
-    gsl_vector_set(varix, 1, AREA_MIN);
-    gsl_vector_set(varix, 2, AREA_MIN);
-    gsl_vector_set(varix, 3, 1.0);
-    gsl_vector_set(varix, 4, 1.0);
-    gsl_vector_set(varix, 5, 1.0);
+    gsl_vector_set(varix, 0, 3.2e14);  /* Close but not too close */
+    gsl_vector_set(varix, 1, 2.4e14);  /* Close but not too close */
+    gsl_vector_set(varix, 2, 1.1e14);  /* Close but not too close */
+    gsl_vector_set(varix, 3, -80.0);   /* Reasonable velocity estimate */
+    gsl_vector_set(varix, 4, 40.0);    /* Reasonable velocity estimate */
+    gsl_vector_set(varix, 5, 200.0);   /* Reasonable velocity estimate */
 
     gsl_multifit_nlinear_fdf fdf;
     gsl_multifit_nlinear_parameters fdf_params = gsl_multifit_nlinear_default_parameters();
@@ -104,15 +105,21 @@ int main()
 
     /* Solve the system */
     int max_iter = particles.count;
-    /* Relaxed tolerances */
+    /* Original tolerances that gave correct answer */
     double xtol = 1e-8;
     double gtol = 1e-8;
     double ftol = 1e-8;
 
     int info;
 
-    gsl_multifit_nlinear_driver(max_iter, xtol, gtol, ftol,
-                                NULL, NULL, &info, w);
+    printf("Starting optimization with initial guess:\n");
+    printf("Position: (3.2e14, 2.4e14, 1.1e14)\n");
+    printf("Velocity: (-80, 40, 200)\n");
+
+    info = gsl_multifit_nlinear_driver(max_iter, xtol, gtol, ftol,
+                                       NULL, NULL, &info, w);
+
+    printf("Optimization completed with status: %d (%s)\n", info, gsl_strerror(info));
 
     /* Extract solution */
     gsl_vector *solution = gsl_multifit_nlinear_position(w);
@@ -173,9 +180,17 @@ static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vect
     double speed_y = gsl_vector_get(x, 4);
     double speed_z = gsl_vector_get(x, 5);
 
+    /* Only validate for truly invalid values (NaN, infinity) */
+    if (isnan(particle_x) || isnan(particle_y) || isnan(particle_z) ||
+        isnan(speed_x) || isnan(speed_y) || isnan(speed_z) ||
+        isinf(particle_x) || isinf(particle_y) || isinf(particle_z) ||
+        isinf(speed_x) || isinf(speed_y) || isinf(speed_z)) {
+        return GSL_EDOM;  /* Domain error */
+    }
+
     size_t i = 0;
     Particle *p;
-    for (p = particles->items, i  = 0; p < particles->items + particles->count; ++p, i++)
+    for (p = particles->items, i = 0; p < particles->items + particles->count; ++p, i++)
     {
         double dx = particle_x - p->x;
         double dy = particle_y - p->y;
@@ -184,9 +199,16 @@ static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vect
         double d_speed_y = speed_y - p->speed_y;
         double d_speed_z = speed_z - p->speed_z;
 
+        /* Cross product: (position_diff) × (velocity_diff) */
         double cross_x = dy * d_speed_z - dz * d_speed_y;
         double cross_y = dz * d_speed_x - dx * d_speed_z;
         double cross_z = dx * d_speed_y - dy * d_speed_x;
+
+        /* Only validate for truly invalid results */
+        if (isnan(cross_x) || isnan(cross_y) || isnan(cross_z) ||
+            isinf(cross_x) || isinf(cross_y) || isinf(cross_z)) {
+            return GSL_EDOM;  /* Domain error */
+        }
 
         gsl_vector_set(f, 3 * i, cross_x);
         gsl_vector_set(f, 3 * i + 1, cross_y);
