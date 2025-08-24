@@ -7,7 +7,6 @@
 #include <string.h>
 #include <sys/errno.h>
 #include <assert.h>
-#include <stddef.h>
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 #define MAX_INPUT_FAILED 50
