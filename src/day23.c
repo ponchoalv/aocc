@@ -4,7 +4,7 @@
 #include <time.h>
 
 /* Helper function to check if movement direction is allowed on a slope */
-bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
+static inline bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
 {
   switch (tile)
   {
@@ -19,7 +19,7 @@ bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
 }
 
 /* Slope-aware neighbor function */
-size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data)
+static size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data)
 {
   (void)user_data; /* Unused parameter */
   if (!grid || !neighbours)

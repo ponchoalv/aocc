@@ -370,7 +370,7 @@ size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *
 }
 
 /* Helper function for DFS to find all paths with configurable neighbor logic */
-void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, size_t path_len, AOC_Path_leghts *all_paths, size_t *path_count, const AOC_PathfindConfig *config, Arena *arena)
+static void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, size_t path_len, AOC_Path_leghts *all_paths, size_t *path_count, const AOC_PathfindConfig *config, Arena *arena)
 {
   /* Check if we reached the destination */
   if (current.r == end.r && current.c == end.c)
