@@ -1,0 +1,24 @@
+# Build artifacts
+build/
+
+# Nob build system executables
+nob
+nob.old
+
+# Common C artifacts
+*.o
+*.a
+*.so
+*.dylib
+
+# Debug files
+*.dSYM/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

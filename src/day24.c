@@ -80,12 +80,12 @@ int main()
 
     /* initial guess - balanced for performance and correctness */
     gsl_vector *varix = gsl_vector_alloc(p);
-    gsl_vector_set(varix, 0, 3.2e14);  /* Close but not too close */
-    gsl_vector_set(varix, 1, 2.4e14);  /* Close but not too close */
-    gsl_vector_set(varix, 2, 1.1e14);  /* Close but not too close */
-    gsl_vector_set(varix, 3, -80.0);   /* Reasonable velocity estimate */
-    gsl_vector_set(varix, 4, 40.0);    /* Reasonable velocity estimate */
-    gsl_vector_set(varix, 5, 200.0);   /* Reasonable velocity estimate */
+    gsl_vector_set(varix, 0, AREA_MIN);
+    gsl_vector_set(varix, 1, AREA_MIN);
+    gsl_vector_set(varix, 2, AREA_MIN);
+    gsl_vector_set(varix, 3, 1);
+    gsl_vector_set(varix, 4, 1);
+    gsl_vector_set(varix, 5, 1);
 
     gsl_multifit_nlinear_fdf fdf;
     gsl_multifit_nlinear_parameters fdf_params = gsl_multifit_nlinear_default_parameters();
@@ -106,15 +106,11 @@ int main()
     /* Solve the system */
     int max_iter = particles.count;
     /* Original tolerances that gave correct answer */
-    double xtol = 1e-8;
-    double gtol = 1e-8;
-    double ftol = 1e-8;
+    double xtol = 1e-9;
+    double gtol = 1e-9;
+    double ftol = 1e-9;
 
     int info;
-
-    printf("Starting optimization with initial guess:\n");
-    printf("Position: (3.2e14, 2.4e14, 1.1e14)\n");
-    printf("Velocity: (-80, 40, 200)\n");
 
     info = gsl_multifit_nlinear_driver(max_iter, xtol, gtol, ftol,
                                        NULL, NULL, &info, w);
