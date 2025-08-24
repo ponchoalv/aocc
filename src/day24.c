@@ -12,7 +12,7 @@
 // #define AREA_MIN 7
 // #define AREA_MAX 21
 
-typedef struct
+typedef struct Particle
 {
     double x;
     double y;
@@ -22,7 +22,7 @@ typedef struct
     double speed_z;
 } Particle;
 
-typedef struct
+typedef struct Particles
 {
     size_t count;
     size_t capacity;
@@ -174,7 +174,8 @@ static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vect
     double speed_z = gsl_vector_get(x, 5);
 
     size_t i = 0;
-    aoc_da_foreach(Particle, p, particles)
+    Particle *p;
+    for (p = particles->items, i  = 0; p < particles->items + particles->count; ++p, i++)
     {
         double dx = particle_x - p->x;
         double dy = particle_y - p->y;
@@ -190,7 +191,6 @@ static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vect
         gsl_vector_set(f, 3 * i, cross_x);
         gsl_vector_set(f, 3 * i + 1, cross_y);
         gsl_vector_set(f, 3 * i + 2, cross_z);
-        i++;
     }
 
     return GSL_SUCCESS;

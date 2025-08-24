@@ -175,17 +175,6 @@ static const long mega_byte = 1 << 20;
 /* aoc_da_append(&xs, 420); */
 /* aoc_da_append(&xs, 1337); */
 
-/* aoc_da_foreach(int, x, &xs) { */
-/*     // `x` here is a pointer to the current element. You can get its index by */
-/*     taking a difference */
-/*     // between `x` and the start of the array which is `x.items`. */
-/*     size_t index = x - xs.items; */
-/*     printf("%zu: %d", index, *x); */
-/* } */
-/* ``` */
-#define aoc_da_foreach(Type, it, da)                                   \
-  for (Type *it = (da)->items; it < (da)->items + (da)->count; ++it)
-
 #endif /* AOC_H_ */
 
 #ifdef AOC_IMPLEMENTATION
@@ -343,8 +332,8 @@ size_t aoc_get_neighbours_basic(const AOC_Grid *grid, AOC_Vec2 pos, const char *
     return 0;
   size_t n = 0;
   char cell;
-
-  for (size_t i = 0; i < dir_count; i++)
+  size_t i;
+  for (i = 0; i < dir_count; i++)
   {
     int new_r = (int)pos.r + (int)directions[i].r;
     int new_c = (int)pos.c + (int)directions[i].c;
@@ -399,7 +388,8 @@ static void aoc_dfs_all_paths(AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 end, si
   size_t neighbor_count = config->get_neighbours(grid, current, config->wall_chars, config->directions, config->direction_count, neighbors, config->user_data);
   
   /* Recursively explore each neighbor */
-  for (size_t i = 0; i < neighbor_count; i++)
+  size_t i;
+  for (i = 0; i < neighbor_count; i++)
   {
     aoc_dfs_all_paths(grid, neighbors[i], end, path_len + 1, all_paths, path_count, config, arena);
   }

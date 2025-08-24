@@ -27,7 +27,7 @@
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
-#define AOC_DAY "day24"
+#define AOC_DAY "day23"
 
 int main(int argc, char **argv) {
   // This line enables the self-rebuilding. It detects when nob.c is updated and

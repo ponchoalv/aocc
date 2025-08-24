@@ -68,7 +68,7 @@ int main() {
   if (result) {
     goto clean;
   }
-  
+
   AOC_Vec2 start_pos = {0};
   aoc_grid_find(&grid, '.', &start_pos);
   printf("pos were dot was found r:%zu, c:%zu\n", start_pos.r, start_pos.c);
@@ -99,7 +99,8 @@ int main() {
   printf("Found %zu paths:\n", count);
 
   size_t max_path = 0;
-  aoc_da_foreach(size_t, it, &all_paths) {
+  size_t *it;
+  for (it = all_paths.items; it < all_paths.items + all_paths.count; ++it) {
     if (*it > max_path) {
       max_path = *it;
     }
@@ -128,7 +129,7 @@ int main() {
   printf("Found %zu paths:\n", basic_count);
 
   max_path = 0;
-  aoc_da_foreach(size_t, it, &basic_paths) {
+  for (it = basic_paths.items; it < basic_paths.items + basic_paths.count; ++it) {
     if (*it > max_path) {
       max_path = *it;
     }
