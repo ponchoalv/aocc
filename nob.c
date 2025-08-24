@@ -27,7 +27,7 @@
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
-#define AOC_DAY "day24"
+#define AOC_DAY "day23"
 
 int main(int argc, char **argv) {
   // This line enables the self-rebuilding. It detects when nob.c is updated and
@@ -56,7 +56,15 @@ int main(int argc, char **argv) {
   nob_cmd_append(&cmd, "clang");
 
   nob_cc_flags(&cmd);
-  nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
+  nob_cmd_append(&cmd, "-std=c89");
+  
+  // Add GSL flags only for day24
+  if (strcmp(AOC_DAY, "day24") == 0) {
+    nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
+    nob_cmd_append(&cmd, "-I/usr/local/Cellar/gsl/2.8/include");
+    nob_cmd_append(&cmd, "-L/usr/local/Cellar/gsl/2.8/lib");
+  }
+  
   nob_cc_output(&cmd, BUILD_FOLDER AOC_DAY);
   nob_cc_inputs(&cmd, SRC_FOLDER AOC_DAY ".c");
 

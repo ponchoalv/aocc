@@ -10,8 +10,8 @@
 #define AREA_MIN 200000000000000
 #define AREA_MAX 400000000000000
 
-// #define AREA_MIN 7
-// #define AREA_MAX 21
+/* #define AREA_MIN 7 */
+/* #define AREA_MAX 21 */
 
 typedef struct Particle
 {
@@ -31,7 +31,7 @@ typedef struct Particles
 } Particles;
 
 static bool particles_collide_in_area(const Particle *a, const Particle *b);
-static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f);
+static int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f);
 
 int main()
 {
@@ -91,8 +91,8 @@ int main()
     gsl_multifit_nlinear_parameters fdf_params = gsl_multifit_nlinear_default_parameters();
 
     fdf.f = gsl_particles_func;
-    fdf.df = NULL;  // Let GSL compute finite difference Jacobian
-    fdf.fvv = NULL; // No geodesic acceleration
+    fdf.df = NULL;  /* Let GSL compute finite difference Jacobian */
+    fdf.fvv = NULL; /* No geodesic acceleration */
     fdf.n = m;
     fdf.p = p;
     fdf.params = &particles;
@@ -165,7 +165,7 @@ static bool particles_collide_in_area(const Particle *a, const Particle *b)
     return (t >= 0 && s >= 0) && (x >= AREA_MIN && x <= AREA_MAX) && (y >= AREA_MIN && y <= AREA_MAX);
 }
 
-static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f)
+static int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f)
 {
     Particles *particles = (Particles *)params;
 

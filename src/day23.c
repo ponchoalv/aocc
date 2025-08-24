@@ -3,7 +3,7 @@
 #include <time.h>
 
 /* Helper function to check if movement direction is allowed on a slope */
-static inline bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
+static bool aoc_can_move_on_slope(char tile, AOC_Direction move_dir)
 {
   switch (tile)
   {
@@ -26,6 +26,9 @@ static size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos,
   size_t n = 0;
   char cell;
   size_t i = 0;
+  AOC_Vec2 new_pos;
+  AOC_Direction move_dir;
+  
   for (i = 0; i < dir_count; i++)
   {
     /* Calculate new position */
@@ -36,12 +39,14 @@ static size_t aoc_get_neighbours_with_slopes(const AOC_Grid *grid, AOC_Vec2 pos,
     if (new_r < 0 || new_r >= (int)grid->r || new_c < 0 || new_c >= (int)grid->c)
       continue;
       
-    AOC_Vec2 new_pos = {(size_t)new_r, (size_t)new_c};
+    new_pos.r = (size_t)new_r;
+    new_pos.c = (size_t)new_c;
     
     if (aoc_grid_get_at(grid, new_pos.r, new_pos.c, &cell) && (strchr(wall, cell) == NULL))
     {
       /* Check if movement direction is allowed on the target tile */
-      AOC_Direction move_dir = {(int)directions[i].r, (int)directions[i].c};
+      move_dir.dr = (int)directions[i].r;
+      move_dir.dc = (int)directions[i].c;
       if (aoc_can_move_on_slope(cell, move_dir))
       {
         if (n >= dir_count)
@@ -121,7 +126,7 @@ int main() {
     .wall_chars = "#O",
     .directions = all_directions,
     .direction_count = 4,
-    .user_data = NULL // dictCreate(DictVec2Ops, DictSizeTOps)
+    .user_data = NULL /* dictCreate(DictVec2Ops, DictSizeTOps) */
   };
 
   AOC_Path_leghts basic_paths = {0};

@@ -14,20 +14,20 @@
  * Memory is allocated sequentially, allowing for recycling of previously allocated regions.
  */
 typedef struct {
-    void *data;   ///< Pointer to the base memory region
-    void *last;   ///< Pointer to the last allocated object
-    char *begin;  ///< Pointer to the beginning of the available memory
-    char *end;    ///< Pointer to the end of the available memory
+    void *data;
+    void *last;
+    char *begin;
+    char *end;
 } Arena;
 
 Arena arena_create(long capacity);
-static inline long arena_occupied(const Arena *self);
-static inline long arena_available(const Arena *self);
+long arena_occupied(const Arena *self);
+static long arena_available(const Arena *self);
 Arena arena_scratch_create(Arena *self, long capacity);
 void *arena_malloc(Arena *self, long count, long size, long align);
 void *arena_calloc(Arena *self, long count, long size, long align);
 void *arena_realloc(Arena *self, void *ptr, long count, long size, long align);
-static inline void *arena_memcpy(void *dest, const void *src, long size);
+void *arena_memcpy(void *dest, const void *src, long size);
 void *arena_memdup(Arena *self, const void *src, long count, long size, long align);
 void arena_scratch_destroy(Arena *self, Arena scratch);
 void arena_destroy(Arena *self);
@@ -54,7 +54,7 @@ Arena arena_create(long capacity) {
  * @param self Pointer to an arena
  * @return Size of occupied memory in bytes
  */
-static inline long arena_occupied(const Arena *self) {
+long arena_occupied(const Arena *self) {
     return self->begin - (char *)self->data;
 }
 
@@ -63,7 +63,7 @@ static inline long arena_occupied(const Arena *self) {
  * @param self Pointer to an arena
  * @return Size of available memory in bytes
  */
-static inline long arena_available(const Arena *self) {
+static long arena_available(const Arena *self) {
     return self->end - self->begin;
 }
 
@@ -154,7 +154,7 @@ void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
  * @param size Number of bytes to copy
  * @return Pointer to the destination
  */
-static inline void *arena_memcpy(void *dest, const void *src, long size) {
+void *arena_memcpy(void *dest, const void *src, long size) {
     return memcpy(dest, src, size);
 }
 

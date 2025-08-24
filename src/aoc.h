@@ -99,10 +99,11 @@ void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node);
 /* memory management */
 static const long mega_byte = 1 << 20;
 #define alignof(type) __alignof__(type)
-#define malloc(A, P, N) arena_malloc(A, N, sizeof(*(P)), alignof(typeof(*(P))))
-/* #define calloc(A, P, N) arena_calloc(A, N, sizeof(*(P)), alignof(typeof(*(P)))) */
-#define realloc(A, P, N) arena_realloc(A, P, N, sizeof(*(P)), alignof(typeof(*(P))))
-#define memdup(A, P, N) arena_memdup(A, P, N, sizeof(*(P)), alignof(typeof(*(P))))
+/* C89 compatible macros - use default alignment for portability */
+#define malloc(A, P, N) arena_malloc(A, N, sizeof(*(P)), sizeof(void*))
+/* #define calloc(A, P, N) arena_calloc(A, N, sizeof(*(P)), sizeof(void*)) */
+#define realloc(A, P, N) arena_realloc(A, P, N, sizeof(*(P)), sizeof(void*))
+#define memdup(A, P, N) arena_memdup(A, P, N, sizeof(*(P)), sizeof(void*))
 #define strdup(A, S) memdup(A, S, strlen(S) + 1)
 #define strapp(A, S1, S2) strcat(realloc(A, S1, strlen(S1) + strlen(S2) + 1), S2)
 
@@ -414,7 +415,7 @@ size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const A
   return path_count;
 }
 
-// void aoc_queue_init(AOC_Queue *queue)
+/* // void aoc_queue_init(AOC_Queue *queue)
 // {
 //   queue->head = NULL;
 //   queue->tail = NULL;
@@ -470,5 +471,5 @@ size_t aoc_grid_paths_find(AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const A
 //   queue->tail = node;
 //   queue->size++;
 // }
-
+ */
 #endif /* AOC_IMPLEMENTATION */
