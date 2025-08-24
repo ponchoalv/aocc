@@ -280,49 +280,6 @@ static size_t dfs_contracted_graph(const ContractedGraph *graph, size_t current_
     return *best_global;
 }
 
-/* DFS approach for part 2 - simple version without aggressive pruning */
-static size_t dfs_longest_path(const AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 target, 
-                               bool *visited, size_t current_length, size_t *best_global) {
-    size_t r, c, i;
-    AOC_Vec2 directions[4] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
-    char cell;
-    
-    /* Base case: reached target */
-    if (current.r == target.r && current.c == target.c) {
-        if (current_length > *best_global) {
-            *best_global = current_length;
-            printf("New best path found: %zu\n", current_length);
-        }
-        return current_length;
-    }
-    
-    /* Mark current position as visited */
-    visited[current.r * grid->c + current.c] = true;
-    
-    /* Try all four directions */
-    for (i = 0; i < 4; i++) {
-        int new_r = (int)current.r + (int)directions[i].r;
-        int new_c = (int)current.c + (int)directions[i].c;
-        
-        /* Check bounds */
-        if (new_r < 0 || new_r >= (int)grid->r || new_c < 0 || new_c >= (int)grid->c)
-            continue;
-            
-        r = (size_t)new_r;
-        c = (size_t)new_c;
-        
-        /* Check if walkable and not visited */
-        if (aoc_grid_get_at(grid, r, c, &cell) && cell != '#' && !visited[r * grid->c + c]) {
-            dfs_longest_path(grid, (AOC_Vec2){r, c}, target, visited, current_length + 1, best_global);
-        }
-    }
-    
-    /* Backtrack: unmark current position */
-    visited[current.r * grid->c + current.c] = false;
-    
-    return *best_global;
-}
-
 int main() {
   Arena arena = arena_create(10 * mega_byte);  /* Test with just 10MB to see where it fails */
   int result = 0;
