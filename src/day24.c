@@ -2,50 +2,64 @@
 #include "aoc.h"
 #include <stdio.h>
 #include <time.h>
+#include <gsl/gsl_vector.h>
+#include <gsl/gsl_matrix.h>
+#include <gsl/gsl_multifit_nlinear.h>
 
 #define AREA_MIN 200000000000000
 #define AREA_MAX 400000000000000
 
-typedef struct {
-    long long x;
-    long long y;
-    long long z;
-    long long speed_x;
-    long long speed_y;
-    long long speed_z;
+// #define AREA_MIN 7
+// #define AREA_MAX 21
+
+typedef struct
+{
+    double x;
+    double y;
+    double z;
+    double speed_x;
+    double speed_y;
+    double speed_z;
 } Particle;
 
-typedef struct {
+typedef struct
+{
     size_t count;
     size_t capacity;
     Particle *items;
 } Particles;
 
 static bool particles_collide_in_area(const Particle *a, const Particle *b);
+static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f);
 
-int main (){
+int main()
+{
     Arena arena = arena_create(2 * mega_byte);
     Particles particles = {0};
 
-    long long x = 0;
-    long long y = 0;
-    long long z = 0;
+    double x = 0;
+    double y = 0;
+    double z = 0;
 
-    long long speed_x = 0;
-    long long speed_y = 0;
-    long long speed_z = 0;
+    double speed_x = 0;
+    double speed_y = 0;
+    double speed_z = 0;
 
     FILE *fd = fopen("day_24.txt", "r");
-    while (fscanf(fd, "%lld, %lld, %lld @ %lld, %lld, %lld\n", &x, &y, &z, &speed_x, &speed_y, &speed_z) != EOF) {
+    while (fscanf(fd, "%lf, %lf, %lf @ %lf, %lf, %lf\n", &x, &y, &z, &speed_x, &speed_y, &speed_z) != EOF)
+    {
         Particle p = {x, y, z, speed_x, speed_y, speed_z};
         aoc_da_append(&particles, p, &arena);
     }
 
     clock_t start = clock();
-    size_t i,j, count_collisions = 0;
-    for (i = 0; i < particles.count; i++) {
-        for (j = i + 1; j < particles.count; j++) {
-            if (particles_collide_in_area(&particles.items[i], &particles.items[j])) {
+    size_t i, j, count_collisions = 0;
+    for (i = 0; i < particles.count; i++)
+    {
+        for (j = i + 1; j < particles.count; j++)
+        {
+            if (particles_collide_in_area(&particles.items[i], &particles.items[j]))
+            {
                 count_collisions++;
             }
         }
@@ -55,28 +69,129 @@ int main (){
     clock_t end = clock();
     double time_spent = (double)(end - start) * 1000 / CLOCKS_PER_SEC;
     printf("Time spent checking collisions: %f ms\n", time_spent);
+
+    /* part 2 */
+    clock_t start_2 = clock();
+    /* Number of parameters: 6 (x0, y0, z0, vx, vy, vz) */
+    size_t p = 6;
+    /* Number of equations: 2 per particle */
+    size_t m = 3 * particles.count;
+
+    /* initial guess */
+    gsl_vector *varix = gsl_vector_alloc(p);
+    gsl_vector_set(varix, 0, AREA_MIN);
+    gsl_vector_set(varix, 1, AREA_MIN);
+    gsl_vector_set(varix, 2, AREA_MIN);
+    gsl_vector_set(varix, 3, 1.0);
+    gsl_vector_set(varix, 4, 1.0);
+    gsl_vector_set(varix, 5, 1.0);
+
+    gsl_multifit_nlinear_fdf fdf;
+    gsl_multifit_nlinear_parameters fdf_params = gsl_multifit_nlinear_default_parameters();
+
+    fdf.f = gsl_particles_func;
+    fdf.df = NULL;  // Let GSL compute finite difference Jacobian
+    fdf.fvv = NULL; // No geodesic acceleration
+    fdf.n = m;
+    fdf.p = p;
+    fdf.params = &particles;
+
+    const gsl_multifit_nlinear_type *T = gsl_multifit_nlinear_trust;
+    gsl_multifit_nlinear_workspace *w = gsl_multifit_nlinear_alloc(T, &fdf_params, m, p);
+
+    /* Initialize solver */
+    gsl_multifit_nlinear_init(varix, &fdf, w);
+
+    /* Solve the system */
+    int max_iter = particles.count;
+    /* Relaxed tolerances */
+    double xtol = 1e-8;
+    double gtol = 1e-8;
+    double ftol = 1e-8;
+
+    int info;
+
+    gsl_multifit_nlinear_driver(max_iter, xtol, gtol, ftol,
+                                NULL, NULL, &info, w);
+
+    /* Extract solution */
+    gsl_vector *solution = gsl_multifit_nlinear_position(w);
+    double x0 = gsl_vector_get(solution, 0);
+    double y0 = gsl_vector_get(solution, 1);
+    double z0 = gsl_vector_get(solution, 2);
+    double vx = gsl_vector_get(solution, 3);
+    double vy = gsl_vector_get(solution, 4);
+    double vz = gsl_vector_get(solution, 5);
+
+    /* Part 2 solution 722976491652740 */
+    printf("Solution found:\n");
+    printf("Initial position: (%.6f, %.6f, %.6f)\n", x0, y0, z0);
+    printf("Velocity: (%.6f, %.6f, %.6f)\n", vx, vy, vz);
+    printf("Part two answer %lld\n", (long long)(x0 + y0 + z0));
+    printf("Solver status: %s\n", gsl_strerror(info));
+
+    clock_t end_2 = clock();
+    double time_spent_2 = (double)(end_2 - start_2) * 1000 / CLOCKS_PER_SEC;
+    printf("Time spent solving system: %f ms\n", time_spent_2);
+
+    gsl_multifit_nlinear_free(w);
+    gsl_vector_free(varix);
     arena_destroy(&arena);
     fclose(fd);
     return 0;
 }
 
-static bool particles_collide_in_area(const Particle *a, const Particle *b) {
+static bool particles_collide_in_area(const Particle *a, const Particle *b)
+{
     /* t is the time for particle A to reach the collision point */
     /* s is the time for particle B to reach the collision point */
     double t, s;
 
     double x, y;
 
-    t = (-1 * (b->x  - a->x)*b->speed_y + b->speed_x * (b->y - a->y)) / (double)(-1 * a->speed_x * b->speed_y + b->speed_x * a->speed_y);
+    t = (-1 * (b->x - a->x) * b->speed_y + b->speed_x * (b->y - a->y)) / (-1 * a->speed_x * b->speed_y + b->speed_x * a->speed_y);
 
-    s = (a->speed_x*(b->y - a->y) - a->speed_y*(b->x - a->x)) / (double)(-1 * a->speed_x * b->speed_y + b->speed_x * a->speed_y);
+    s = (a->speed_x * (b->y - a->y) - a->speed_y * (b->x - a->x)) / (-1 * a->speed_x * b->speed_y + b->speed_x * a->speed_y);
 
-    
     x = a->x + a->speed_x * t;
     y = a->y + a->speed_y * t;
-    #ifdef NDEBUG
-    printf("a={%lld, %lld} b={%lld, %lld} t=%f, s=%f, collision_point={%f, %f}\n", a->x, a->y, b->x, b->y, t, s, x, y);
-    #endif
+#ifdef NDEBUG
+    printf("a={%f, %f} b={%f, %f} t=%f, s=%f, collision_point={%f, %f}\n", a->x, a->y, b->x, b->y, t, s, x, y);
+#endif
 
     return (t >= 0 && s >= 0) && (x >= AREA_MIN && x <= AREA_MAX) && (y >= AREA_MIN && y <= AREA_MAX);
+}
+
+static inline int gsl_particles_func(const gsl_vector *x, void *params, gsl_vector *f)
+{
+    Particles *particles = (Particles *)params;
+
+    double particle_x = gsl_vector_get(x, 0);
+    double particle_y = gsl_vector_get(x, 1);
+    double particle_z = gsl_vector_get(x, 2);
+    double speed_x = gsl_vector_get(x, 3);
+    double speed_y = gsl_vector_get(x, 4);
+    double speed_z = gsl_vector_get(x, 5);
+
+    size_t i = 0;
+    aoc_da_foreach(Particle, p, particles)
+    {
+        double dx = particle_x - p->x;
+        double dy = particle_y - p->y;
+        double dz = particle_z - p->z;
+        double d_speed_x = speed_x - p->speed_x;
+        double d_speed_y = speed_y - p->speed_y;
+        double d_speed_z = speed_z - p->speed_z;
+
+        double cross_x = dy * d_speed_z - dz * d_speed_y;
+        double cross_y = dz * d_speed_x - dx * d_speed_z;
+        double cross_z = dx * d_speed_y - dy * d_speed_x;
+
+        gsl_vector_set(f, 3 * i, cross_x);
+        gsl_vector_set(f, 3 * i + 1, cross_y);
+        gsl_vector_set(f, 3 * i + 2, cross_z);
+        i++;
+    }
+
+    return GSL_SUCCESS;
 }

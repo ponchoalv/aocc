@@ -2,6 +2,24 @@
     "files.associations": {
         "aoc.h": "c",
         "ctype.h": "c",
-        "__config": "c"
-    }
+        "__config": "c",
+        "errno.h": "c",
+        "assert.h": "c",
+        "gsl_vector.h": "c",
+        "gsl_matrix.h": "c",
+        "gsl_multifit_nlinear.h": "c"
+    },
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/**",
+        "${workspaceFolder}/src",
+        "/usr/local/Cellar/gsl/2.8/include"
+    ],
+    "C_Cpp.default.defines": [
+        "AOC_IMPLEMENTATION",
+        "ARENA_IMPLEMENTATION"
+    ],
+    "C_Cpp.default.compilerPath": "/usr/local/opt/llvm/bin/clang",
+    "C_Cpp.default.cStandard": "c89",
+    "C_Cpp.default.intelliSenseMode": "macos-clang-x64",
+    "C_Cpp.errorSquiggles": "enabled"
 }

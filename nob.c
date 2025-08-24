@@ -56,6 +56,7 @@ int main(int argc, char **argv) {
   nob_cmd_append(&cmd, "clang");
 
   nob_cc_flags(&cmd);
+  nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
   nob_cc_output(&cmd, BUILD_FOLDER AOC_DAY);
   nob_cc_inputs(&cmd, SRC_FOLDER AOC_DAY ".c");
 

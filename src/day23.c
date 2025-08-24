@@ -1,4 +1,3 @@
-#include <stddef.h>
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
 #include <time.h>
@@ -69,14 +68,7 @@ int main() {
   if (result) {
     goto clean;
   }
-
-  /* AOC_Grid grid2 = aoc_grid_create(5, 5, '#'); */
-  /* aoc_grid_print(&grid2); */
-
-  /* printf("rows: %zu, chars: %zu\n", grid.r, grid.c); */
-  /* aoc_grid_print(&grid); */
-  /* printf("\n"); */
-
+  
   AOC_Vec2 start_pos = {0};
   aoc_grid_find(&grid, '.', &start_pos);
   printf("pos were dot was found r:%zu, c:%zu\n", start_pos.r, start_pos.c);
@@ -147,34 +139,8 @@ int main() {
   clock_t end_3 = clock();
   double time_spent_3 = (double)(end_3 - start_3) * 1000 / CLOCKS_PER_SEC;
   printf("Time spent solving %f ms\n", time_spent_3);
-  /* printf("Found %zu paths (without slopes):\n", basic_count); */
-  /* for (size_t i = 0; i < basic_count; i++) { */
-  /*   printf("Path %zu: %s\n", i + 1, basic_paths[i]); */
-  /*   free(basic_paths[i]); */
-  /* } */
-  /* free(basic_paths); */
-  /* aoc_grid_print(&grid); */
-
-  /* typedef struct { */
-  /*   size_t count; */
-  /*   size_t capacity; */
-  /*   char **items; */
-  /* } DaPepe; */
-
-  /* DaPepe dapepe = {0}; */
-
-  /* aoc_da_append(&dapepe, "Something here 0"); */
-  /* aoc_da_append(&dapepe, "Something here 1"); */
-  /* aoc_da_append(&dapepe, "Something here 2"); */
-  /* aoc_da_append(&dapepe, "Something here 3"); */
-
-  /* aoc_da_foreach(char*, algo, &dapepe) { */
-  /*   printf("%s\n", *algo); */
-  /* } */
-
-  /* aoc_da_free(dapepe); */
 
 clean:
-  aoc_grid_destroy(&grid);
+  arena_destroy(&arena);
   return result;
 }
