@@ -106,22 +106,15 @@ static size_t find_node_index(const ContractedGraph *graph, AOC_Vec2 pos) {
     return SIZE_MAX;  /* Not found */
 }
 
-static size_t bfs_distance(const AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const ContractedGraph *graph, Arena *arena) {
-    if (!grid || !graph || !arena) return 0;
+static size_t bfs_distance_shared(const AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, const ContractedGraph *graph,
+                                  bool *visited, AOC_Vec2 *queue, size_t *distances) {
+    if (!grid || !graph || !visited || !queue || !distances) return 0;
     
-    bool *visited = malloc(arena, visited, grid->r * grid->c);
-    AOC_Vec2 *queue = malloc(arena, queue, grid->r * grid->c);
-    size_t *distances = malloc(arena, distances, grid->r * grid->c);
     size_t queue_start = 0, queue_end = 0;
     AOC_Vec2 dirs[4] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
     size_t i, j;
     
-    if (!visited || !queue || !distances) {
-        printf("BFS allocation failed\n");
-        return 0;
-    }
-    
-    /* Initialize visited array */
+    /* Reset visited array */
     for (i = 0; i < grid->r * grid->c; i++) {
         visited[i] = false;
     }
@@ -136,8 +129,7 @@ static size_t bfs_distance(const AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, c
         
         /* If we reached the end */
         if (current.r == end.r && current.c == end.c) {
-            size_t result = distances[current.r * grid->c + current.c];
-            return result;
+            return distances[current.r * grid->c + current.c];
         }
         
         /* If we hit another intersection (not start/end), stop this path */
@@ -172,6 +164,16 @@ static size_t bfs_distance(const AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, c
 static ContractedGraph build_contracted_graph(const AOC_Grid *grid, AOC_Vec2 start, AOC_Vec2 end, Arena *arena) {
     ContractedGraph graph = {0};
     size_t r, c;
+    
+    /* Allocate shared BFS arrays once for all distance calculations */
+    bool *shared_visited = malloc(arena, shared_visited, grid->r * grid->c);
+    AOC_Vec2 *shared_queue = malloc(arena, shared_queue, grid->r * grid->c);
+    size_t *shared_distances = malloc(arena, shared_distances, grid->r * grid->c);
+    
+    if (!shared_visited || !shared_queue || !shared_distances) {
+        printf("Error: Failed to allocate shared BFS arrays\n");
+        return graph;
+    }
     
     /* Find all key points: start, end, and intersections (3+ neighbors) */
     for (r = 0; r < grid->r; r++) {
@@ -229,7 +231,8 @@ static ContractedGraph build_contracted_graph(const AOC_Grid *grid, AOC_Vec2 sta
         
         for (j = 0; j < graph.count; j++) {
             if (i != j) {
-                size_t distance = bfs_distance(grid, graph.nodes[i].pos, graph.nodes[j].pos, &graph, arena);
+                size_t distance = bfs_distance_shared(grid, graph.nodes[i].pos, graph.nodes[j].pos, &graph, 
+                                                     shared_visited, shared_queue, shared_distances);
                 if (distance > 0) {
                     graph.nodes[i].neighbors[graph.nodes[i].neighbor_count] = j;
                     graph.nodes[i].distances[graph.nodes[i].neighbor_count] = distance;
@@ -321,7 +324,7 @@ static size_t dfs_longest_path(const AOC_Grid *grid, AOC_Vec2 current, AOC_Vec2 
 }
 
 int main() {
-  Arena arena = arena_create(2000 * mega_byte);  /* Increased to 2GB for graph contraction */
+  Arena arena = arena_create(10 * mega_byte);  /* Test with just 10MB to see where it fails */
   int result = 0;
   AOC_Grid grid = {0};
 
