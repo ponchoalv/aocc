@@ -10,7 +10,13 @@
         "gsl_multifit_nlinear.h": "c",
         "atomic": "c",
         "memory_resource": "c",
-        "type_traits": "c"
+        "type_traits": "c",
+        "stdlib.h": "c",
+        "arena.h": "c",
+        "chrono": "c",
+        "unordered_map": "c",
+        "bitset": "c",
+        "format": "c"
     },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",
