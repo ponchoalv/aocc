@@ -7,7 +7,10 @@
         "assert.h": "c",
         "gsl_vector.h": "c",
         "gsl_matrix.h": "c",
-        "gsl_multifit_nlinear.h": "c"
+        "gsl_multifit_nlinear.h": "c",
+        "atomic": "c",
+        "memory_resource": "c",
+        "type_traits": "c"
     },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",
