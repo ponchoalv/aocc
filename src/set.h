@@ -1,6 +1,8 @@
 #include <stddef.h>
 #include <stdbool.h>
+#ifndef ARENA_H
 #include "arena.h"
+#endif
 
 typedef struct Set Set;
 typedef struct SetItem SetItem;
@@ -31,20 +33,11 @@ struct SetItem {
 };
 
 /**
- * @brief Iterate over all items in a set
- * @param item Current set item
- * @param self Pointer to a set
- */
-#define set_for_each(item, self)                                  \
-    for (auto(item) = (self)->begin; item; (item) = (item)->next) \
-        if ((item)->key.size)
-
-/**
  * @brief Create a new set
  * @param arena Pointer to an arena allocator
  * @return New set instance
  */
-static Set set_create(Arena *arena) {
+Set set_create(Arena *arena) {
     Set set = {};
     set.arena = arena;
     return set;
@@ -54,7 +47,7 @@ static uint64_t x__set_hash_fnv1a(const char *key, long size) {
     const uint64_t basis = 0xcbf29ce484222325;
     const uint64_t prime = 0x00000100000001b3;
     uint64_t hash = basis;
-    char *byte;
+    const char *byte;
     for (byte = key; byte < key + size; byte++) {
         hash ^= *byte;
         hash *= prime;
@@ -66,7 +59,7 @@ static bool x__set_key_equals(const SetItem *item, const void *key, long size) {
     return item->key.size == size && !memcmp(item->key.data, key, size);
 }
 
-static void x__set_item_init(const Set *self, SetItem *item, const void *key, long size) {
+void x__set_item_init(const Set *self, SetItem *item, const void *key, long size) {
     item->key.data = arena_memdup(self->arena, key, 1, size, sizeof(void *));
     item->key.size = size;
 }
@@ -79,11 +72,11 @@ static void x__set_item_init(const Set *self, SetItem *item, const void *key, lo
  * @return `true` if the key is newly added, or `false` if it already exists
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-static bool set_insert(Set *self, const void *key, long size) {
+bool set_insert(Set *self, const void *key, long size) {
     if (!size) {
         size = strlen(key) + 1;
     }
-    auto item = &self->begin;
+    SetItem **item = &self->begin;
     uint64_t hash;
     for (hash = x__set_hash_fnv1a(key, size); *item; hash <<= set_hash_shift) {
         if (!(*item)->key.size) {
@@ -114,11 +107,11 @@ static bool set_insert(Set *self, const void *key, long size) {
  * @return `true` if the key is successfully removed, or `false` if it is not found
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-static bool set_remove(Set *self, const void *key, long size) {
+bool set_remove(Set *self, const void *key, long size) {
     if (!size) {
         size = strlen(key) + 1;
     }
-    auto item = self->begin;
+    SetItem *item = self->begin;
     uint64_t hash;
     for (hash = x__set_hash_fnv1a(key, size); item; hash <<= set_hash_shift) {
         if (x__set_key_equals(item, key, size)) {
@@ -139,11 +132,11 @@ static bool set_remove(Set *self, const void *key, long size) {
  * @return `true` if the key exists, or `false` if it is not found
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-static bool set_find(const Set *self, const void *key, long size) {
+bool set_find(const Set *self, const void *key, long size) {
     if (!size) {
         size = strlen(key) + 1;
     }
-    auto item = self->begin;
+    SetItem *item = self->begin;
     uint64_t hash;
     for (hash = x__set_hash_fnv1a(key, size); item; hash <<= set_hash_shift) {
         if (x__set_key_equals(item, key, size)) {
@@ -161,7 +154,7 @@ static bool set_find(const Set *self, const void *key, long size) {
  * @return Cloned set instance
  * @note If no arena allocator is passed, the arena allocator of the set is used
  */
-static Set set_clone(const Set *self, Arena *arena) {
+Set set_clone(const Set *self, Arena *arena) {
     Set dict = {};
     dict.arena = arena ? arena : self->arena;
     SetItem *item;
@@ -180,7 +173,7 @@ static Set set_clone(const Set *self, Arena *arena) {
  * @return Pointer to an array of items
  * @note If no arena allocator is passed, the arena allocator of the set is used
  */
-static SetItem *set_items(const Set *self, Arena *arena) {
+SetItem *set_items(const Set *self, Arena *arena) {
     arena = arena ? arena : self->arena;
     SetItem *items = arena_malloc(arena, self->length, sizeof(SetItem), sizeof(void *));
     long index = 0;
@@ -200,10 +193,10 @@ static SetItem *set_items(const Set *self, Arena *arena) {
  * @param arena Pointer to an arena allocator (optional)
  * @return New set containing all unique items from both sets
  */
-static Set set_union(const Set *self, const Set *other, Arena *arena) {
+Set set_union(const Set *self, const Set *other, Arena *arena) {
     Set set = set_clone(self, arena);
     SetItem *item;
-    for (item = self->begin; item; item = item->next) {
+    for (item = other->begin; item; item = item->next) {
         if(item->key.size) {
             set_insert(&set, item->key.data, item->key.size);
         }
@@ -218,7 +211,7 @@ static Set set_union(const Set *self, const Set *other, Arena *arena) {
  * @param arena Pointer to an arena allocator (optional)
  * @return New set containing items common to both sets
  */
-static Set set_intersection(const Set *self, const Set *other, Arena *arena) {
+Set set_intersection(const Set *self, const Set *other, Arena *arena) {
     Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
     for (item = self->begin; item; item = item->next) {
@@ -238,7 +231,7 @@ static Set set_intersection(const Set *self, const Set *other, Arena *arena) {
  * @param arena Pointer to an arena allocator (optional)
  * @return New set containing items in the first set but not in the second
  */
-static Set set_difference(const Set *self, const Set *other, Arena *arena) {
+Set set_difference(const Set *self, const Set *other, Arena *arena) {
     Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
     for (item = self->begin; item; item = item->next) {
@@ -258,7 +251,7 @@ static Set set_difference(const Set *self, const Set *other, Arena *arena) {
  * @param arena Pointer to an arena allocator (optional)
  * @return New set containing items that are in either of the sets but not in both
  */
-static Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena) {
+Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena) {
     Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
     for (item = self->begin; item; item = item->next) {
@@ -285,7 +278,7 @@ static Set set_symmetric_difference(const Set *self, const Set *other, Arena *ar
  * @param other Pointer to another set
  * @return `true` if all items in the first set are also in the second, or `false` otherwise
  */
-static bool set_is_subset(const Set *self, const Set *other) {
+bool set_is_subset(const Set *self, const Set *other) {
     SetItem *item;
     for (item = self->begin; item; item = item->next) {
         if(item->key.size) {
@@ -303,6 +296,6 @@ static bool set_is_subset(const Set *self, const Set *other) {
  * @param other Pointer to another set
  * @return `true` if all items in the second set are also in the first, or `false` otherwise
  */
-static bool set_is_superset(const Set *self, const Set *other) {
+bool set_is_superset(const Set *self, const Set *other) {
     return set_is_subset(other, self);
 }

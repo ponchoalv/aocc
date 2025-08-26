@@ -16,7 +16,7 @@ int compare_ints(const void *a, const void *b)
 
 int main()
 {
-    Arena arena = arena_create(1 * mega_byte);
+    Arena arena = arena_create(4 * mega_byte);
     Numbers numbers = {0};
 
     Dict dict = dict_create(&arena, sizeof(int));
@@ -38,10 +38,10 @@ int main()
     dict_remove(&dict, "four", sizeof(char*));
     printf("removed 4\n");
 
-    int *dict_item = dict_find(&dict, "nine", sizeof(char *));
-    *dict_item -= 10;
-    
+    int *dict_item = dict_find(&dict, "pepe", sizeof(char *));
+
     if (dict_item) {
+        *dict_item -= 10;
         printf("Found item: %d\n", *dict_item);
     } else {
         printf("Item not found\n");
