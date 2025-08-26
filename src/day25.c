@@ -1,5 +1,6 @@
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
+#define DICT_IMPLEMENTATION
 #include "dict.h"
 
 

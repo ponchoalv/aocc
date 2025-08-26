@@ -1,6 +1,8 @@
 #define AOC_IMPLEMENTATION
 #include "aoc.h"
+#define DICT_IMPLEMENTATION
 #include "dict.h"
+#define SET_IMPLEMENTATION
 #include "set.h"
 
 
