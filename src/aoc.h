@@ -107,6 +107,9 @@ AOC_Contracted_Graph aoc_contracted_build_from_grid(const AOC_Grid *grid, AOC_Ve
 size_t aoc_contracted_find_pos_index(const AOC_Contracted_Graph *graph, AOC_Vec2 pos);
 size_t aoc_contracted_dfs(const AOC_Contracted_Graph *graph, size_t current_node, size_t target_node, bool *visited, size_t current_length, size_t *best_global);
 
+/* String utility functions */
+char** aoc_split_values(Arena *arena, const char *values_str, long *count);
+
 /* AOC QUEUE FUNCTIONS */
 void aoc_queue_init(AOC_Queue *queue);
 AOC_QueueNode *aoc_queue_pop(AOC_Queue *queue);
@@ -697,6 +700,52 @@ size_t aoc_contracted_dfs(const AOC_Contracted_Graph *graph, size_t current_node
     visited[current_node] = false;
     
     return *best_global;
+}
+
+char** aoc_split_values(Arena *arena, const char *values_str, long *count) {
+    long len = strlen(values_str);
+    char **values;
+    char *value_buffer;
+    long max_values = 16;
+    long value_idx = 0;
+    long i, value_start, value_len;
+    
+    values = arena_malloc(arena, max_values, sizeof(char*), sizeof(void*));
+    
+    i = 0;
+    while (i < len) {
+        /* Skip spaces */
+        while (i < len && values_str[i] == ' ') {
+            i++;
+        }
+        
+        if (i >= len) break;
+        
+        /* Find value boundaries */
+        value_start = i;
+        while (i < len && values_str[i] != ' ') {
+            i++;
+        }
+        value_len = i - value_start;
+        
+        if (value_len > 0) {
+            /* Reallocate if needed */
+            if (value_idx >= max_values) {
+                max_values *= 2;
+                values = arena_malloc(arena, max_values, sizeof(char*), sizeof(void*));
+            }
+            
+            /* Copy value to arena-allocated buffer */
+            value_buffer = arena_malloc(arena, value_len + 1, sizeof(char), 1);
+            memcpy(value_buffer, values_str + value_start, value_len);
+            value_buffer[value_len] = '\0';
+            
+            values[value_idx++] = value_buffer;
+        }
+    }
+    
+    *count = value_idx;
+    return values;
 }
 
 /* // void aoc_queue_init(AOC_Queue *queue)
