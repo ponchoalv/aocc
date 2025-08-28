@@ -54,10 +54,9 @@ typedef struct {
     size_t count;
     size_t capacity;
 } AOC_Contracted_Graph;
-/* Function pointer type for custom neighbor finding */
+
 typedef size_t (*aoc_get_neighbours_fn)(const AOC_Grid *grid, AOC_Vec2 pos, const char *wall, const AOC_Vec2 *directions, const size_t dir_count, AOC_Vec2 *neighbours, void *user_data);
 
-/* Context structure for pathfinding configuration */
 typedef struct
 {
   aoc_get_neighbours_fn get_neighbours; /* Custom neighbor function */
