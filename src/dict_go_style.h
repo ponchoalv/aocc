@@ -99,6 +99,7 @@
 typedef struct GoDict GoDict;
 typedef struct GoDictBucket GoDictBucket;
 typedef struct GoDictItem GoDictItem;
+typedef struct GoDictIter GoDictIter;
 
 /**
  * @brief Represents a single key-value pair (for iteration)
@@ -110,6 +111,96 @@ struct GoDictItem {
     } key;
     void *data;
 };
+
+/**
+ * @brief Iterator state for Go-style dict traversal
+ *
+ * Use with godict_iter_init/godict_iter_next or the godict_foreach macros below.
+ */
+struct GoDictIter {
+    const GoDict *dict;            /* target dict */
+    long bucket_idx;               /* current bucket index (starts at -1) */
+    const GoDictBucket *bucket;    /* current bucket in chain */
+    int slot;                      /* current slot in bucket [0..GODICT_BUCKET_SIZE) */
+};
+
+/* ---------------------------------------------------------------------------
+ * Iteration helpers (C89-friendly)
+ * ---------------------------------------------------------------------------
+ * Iterate non-empty items without allocating an array. Yields a GoDictItem view
+ * (key.data/key.size/value pointer) per iteration.
+ *
+ * Options:
+ *  - C99 and later:
+ *      godict_foreach(it, &dict) {  // use it.key.data, it.key.size, it.data }
+ *    'it' is declared implicitly as GoDictItem inside the loop.
+ *
+ *  - Strict C89:
+ *      GoDictIter iter; GoDictItem it;
+ *      godict_foreach_with(iter, it, &dict) {  // use it }
+ *    Or predeclare: GoDictIter __godict_it; GoDictItem it; then use godict_foreach(it, &dict).
+ *
+ * Notes:
+ *  - Skips empty slots (tophash == 0).
+ *  - Do not mutate the table structure while iterating.
+ * */
+
+/* Initialize an iterator */
+static void godict_iter_init(GoDictIter *it, const GoDict *dict) {
+    it->dict = dict;
+    it->bucket_idx = -1;
+    it->bucket = (const GoDictBucket *)0;
+    it->slot = GODICT_BUCKET_SIZE; /* force advance on first call */
+}
+
+/* Advance iterator; returns 1 if an item is produced in 'out', 0 when done */
+static int godict_iter_next(GoDictIter *it, GoDictItem *out) {
+    if (!it || !out || !it->dict) return 0;
+    for (;;) {
+        /* Consume current bucket slots */
+        if (it->bucket && it->slot < GODICT_BUCKET_SIZE) {
+            int s = it->slot++;
+            if (it->bucket->tophash[s] != 0) {
+                out->key.data = it->bucket->keys[s];
+                out->key.size = it->bucket->key_sizes[s];
+                out->data = it->bucket->values[s];
+                return 1;
+            }
+            continue;
+        }
+
+        /* Move to next bucket in overflow chain */
+        if (it->bucket && it->slot >= GODICT_BUCKET_SIZE) {
+            it->bucket = it->bucket->overflow;
+            it->slot = 0;
+            if (it->bucket) continue; /* process the next overflow bucket */
+        }
+
+        /* Advance to next main bucket */
+        it->bucket_idx++;
+        if (it->bucket_idx >= it->dict->bucket_count) {
+            return 0; /* done */
+        }
+        it->bucket = &it->dict->buckets[it->bucket_idx];
+        it->slot = 0;
+    }
+}
+
+/* C89+ compatible: user-provided iterator variable and item variable */
+#define godict_foreach_with(iter, var, dictptr) \
+    for (godict_iter_init(&(iter), (dictptr)); godict_iter_next(&(iter), &(var)); )
+
+/* C99 convenience: implicit iterator; C89 requires predeclared variables (see below) */
+#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)
+#define godict_foreach(var, dictptr) \
+    for (GoDictIter __godict_it, *__godict_p = (godict_iter_init(&__godict_it, (dictptr)), &__godict_it); \
+         __godict_p; __godict_p = 0) \
+        for (GoDictItem var; godict_iter_next(__godict_p, &(var)); )
+#else
+/* C89 fallback: requires `GoDictIter __godict_it; GoDictItem var;` be declared before use */
+#define godict_foreach(var, dictptr) \
+    for (godict_iter_init(&__godict_it, (dictptr)); godict_iter_next(&__godict_it, &(var)); )
+#endif
 
 /**
  * @brief A bucket containing up to GODICT_BUCKET_SIZE items
