@@ -57,6 +57,7 @@ int main(int argc, char **argv) {
 
   nob_cc_flags(&cmd);
   nob_cmd_append(&cmd, "-std=c89");
+  nob_cmd_append(&cmd, "-O3");
   
   // Add GSL flags only for day24
   if (strcmp(AOC_DAY, "day24") == 0) {
@@ -73,6 +74,7 @@ int main(int argc, char **argv) {
     return 1;
 
   nob_cmd_append(&cmd, BUILD_FOLDER AOC_DAY);
+  nob_cmd_append(&cmd, argv[1]);
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;
