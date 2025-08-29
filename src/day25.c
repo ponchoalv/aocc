@@ -99,27 +99,20 @@ int main(int argc, char **argv)
     printf("\nGraph summary:\n");
     printf("Total nodes: %ld\n", graph.length);
 
-    Set right = set_create(&arena);
-    Set left = set_create(&arena);
-
-    DictItem *item = dict_items(&graph, &arena);
-    for (i = 0; i < graph.length; i++)
-    {
-        set_insert(&left, (char *)item[i].key.data, 0);
-    }
-
     long attempt = 0;
     long max_attempts = 100;
     long best_cut = 1000;
     long best_left = 0, best_right = 0;
+    DictItem *all_nodes = dict_items(&graph, &arena);
+    Set left = set_create(&arena);
+    Set right = set_create(&arena);
 
     clock_t start_time = clock();
     while (attempt < max_attempts)
     {
-        left = set_create(&arena);
-        right = set_create(&arena);
+        set_reset(&left);
+        set_reset(&right);
 
-        DictItem *all_nodes = dict_items(&graph, &arena);
         for (i = 0; i < graph.length; i++)
         {
             set_insert(&left, (char *)all_nodes[i].key.data, 0);

@@ -253,6 +253,7 @@ Set set_difference(const Set *self, const Set *other, Arena *arena);
 Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena);
 bool set_is_subset(const Set *self, const Set *other);
 bool set_is_superset(const Set *self, const Set *other);
+void set_reset(Set *self);
 
 #endif /* SET_H_ */
 
@@ -555,6 +556,19 @@ bool set_is_subset(const Set *self, const Set *other)
 bool set_is_superset(const Set *self, const Set *other)
 {
     return set_is_subset(other, self);
+}
+
+/**
+ * @brief Reset a set to empty state (soft reset)
+ * @param self Pointer to a set
+ * @note This does not free arena memory; it clears pointers and length only.
+ *       To reclaim memory, reset/rewind the Arena externally.
+ */
+void set_reset(Set *self)
+{
+    self->begin = NULL;
+    self->end = NULL;
+    self->length = 0;
 }
 
 #endif /* SET_IMPLEMENTATION */

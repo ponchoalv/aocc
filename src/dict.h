@@ -167,6 +167,43 @@ struct DictItem {
     DictItem *next;
 };
 
+/* ---------------------------------------------------------------------------
+ * Iteration helper (C89-friendly)
+ * ---------------------------------------------------------------------------
+ * Iterate live (non-deleted) dictionary items without allocating an array.
+ * Always iterates DictItem nodes.
+ *
+ * Usage (C99 and later):
+ *   dict_foreach(it, &mydict) {
+ *       // it->key.data (size in it->key.size), it->data for value
+ *   }
+ *
+ * Usage (strict C89 fallback): declare the iterator before the loop:
+ *   DictItem *it;
+ *   dict_foreach(it, &mydict) {
+ *       // use it
+ *   }
+ *
+ * Notes:
+ *  - Skips items with key.size == 0 (logically deleted).
+ *  - Do not mutate structure links while iterating.
+ */
+#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)
+/* C99+: can declare iterator in the for-init */
+#define dict_foreach(var, dictptr)                                                       \
+    for (DictItem * (var) = (DictItem *)((dictptr) ? (dictptr)->begin : (DictItem *)0);  \
+         (var) != (DictItem *)0;                                                         \
+         (var) = (var)->next)                                                            \
+        if ((var)->key.size)
+#else
+/* C89: require 'DictItem *var;' be declared before using this macro. */
+#define dict_foreach(var, dictptr)                               \
+    for ((var) = (dictptr) ? (dictptr)->begin : (DictItem *)0;   \
+         (var) != (DictItem *)0;                                 \
+         (var) = (var)->next)                                    \
+        if ((var)->key.size)
+#endif
+
 /* Public API functions */
 Dict dict_create(Arena *arena, long size);
 void *dict_insert(Dict *self, const void *key, long size, void *data);
@@ -325,10 +362,8 @@ Dict dict_clone(const Dict *self, Arena *arena) {
     dict.data = self->data;
     
     DictItem *item;
-    for (item = self->begin; item; item = item->next) {
-        if (item->key.size) {
-            dict_insert(&dict, item->key.data, item->key.size, item->data);
-        }
+    dict_foreach(item, self) {
+       dict_insert(&dict, item->key.data, item->key.size, item->data);
     }
     return dict;
 }
@@ -346,10 +381,8 @@ DictItem *dict_items(const Dict *self, Arena *arena) {
     long index = 0;
     
     DictItem *item;
-    for (item = self->begin; item; item = item->next) {
-        if (item->key.size) {
-            items[index++] = *item;
-        }
+    dict_foreach(item, self) {
+        items[index++] = *item;
     }
     return items;
 }
