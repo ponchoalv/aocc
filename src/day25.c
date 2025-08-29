@@ -111,7 +111,7 @@ int main(int argc, char **argv)
             {
                 const char *left_node = (char *)left_item->key.data;
                 Set *connections = dict_find(&graph, left_node, 0);
-                long count = 0;
+                long node_count = 0;
                 if (connections)
                 {
                     SetItem *connection_item;
@@ -120,12 +120,12 @@ int main(int argc, char **argv)
                         if (set_find(&right, connection_item->key.data, 0))
                         {
                             total_connections++;
-                            count++;
+                            node_count++;
                         }
                     }
-                    if (count > max_right_connections)
+                    if (node_count > max_right_connections)
                     {
-                        max_right_connections = count;
+                        max_right_connections = node_count;
                         best_node = left_node;
                     }
                 }
