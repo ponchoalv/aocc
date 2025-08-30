@@ -101,7 +101,7 @@ int main(int argc, char **argv)
         set_remove(&left, ejected_node, 0);
         set_insert(&right, ejected_node, 0);
 
-        while (!found_solution)
+        while (!found_solution && left.length > 0)
         {
             long total_connections = 0;
             long max_right_connections = 0;
@@ -151,10 +151,6 @@ int main(int argc, char **argv)
 
             set_remove(&left, best_node, 0);
             set_insert(&right, best_node, 0);
-            if (left.length == 0)
-            {
-                break;
-            }
         }
 
         attempt++;
