@@ -46,9 +46,6 @@ void dictDelete(Dict, const void *key);
 #endif /*  _DICT_GENERIC_H_ */
 
 #ifdef DICT_GENERIC_IMPLEMENTATION
-#ifndef AOC_H_
-#include "aoc.h"
-#endif /* _AOC_H_ */
 
 struct dictElt {
     unsigned long hash; /* full hash of key */

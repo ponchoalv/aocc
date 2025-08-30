@@ -25,7 +25,10 @@
         "initializer_list": "c",
         "string": "c",
         "string_view": "c",
-        "vector": "c"
+        "vector": "c",
+        "dict_go_style.h": "c",
+        "__locale": "c",
+        "__string": "c"
     },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",
