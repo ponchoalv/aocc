@@ -79,7 +79,8 @@ void vertex_add_edge(Vertex instance, Vertex target, int capacity)
 
 int* vertex_capacity(Vertex instance, Vertex target)
 {
-    for (Edge e = instance->edges; e < instance->edges + instance->degree; e++)
+    Edge e;
+    for (e = instance->edges; e < instance->edges + instance->degree; e++)
     {
         if (e->target == target)
         {
@@ -186,8 +187,8 @@ void graph_next(GraphIterator iterator)
 static unsigned int graph_hash(char key[])
 {
     unsigned int hash = 0;
-
-    for (int i = 0; i < KEY_SIZE; i++)
+    int i = 0;
+    for (i = 0; i < KEY_SIZE; i++)
     {
         hash = (hash * 36) + key[i] - 97;
     }
@@ -251,7 +252,8 @@ bool graph_search(Graph instance, Vertex source, Vertex target)
 
     while ((current = vertex_queue_dequeue(&queue)))
     {
-        for (Edge e = current->edges; e < current->edges + current->degree; e++)
+        Edge e;
+        for (e = current->edges; e < current->edges + current->degree; e++)
         {
             if (e->capacity <= 0 || e->target->source)
             {
@@ -278,8 +280,8 @@ void graph_min_cut(Graph instance, Vertex source, Vertex target, MinCut result)
     for (graph_begin(instance, &iter); !graph_end(&iter); graph_next(&iter))
     {
         Vertex u = iter.currentVertex;
-
-        for (Edge e = u->edges; e < u->edges + u->degree; e++)
+        Edge e;
+        for (e = u->edges; e < u->edges + u->degree; e++)
         {
             e->capacity = 1;
         }
@@ -288,8 +290,8 @@ void graph_min_cut(Graph instance, Vertex source, Vertex target, MinCut result)
     while (graph_search(instance, source, target))
     {
         int flow = INT_MAX;
-
-        for (Vertex u = target; u != source; u = u->source)
+        Vertex u;
+        for (u = target; u != source; u = u->source)
         {
             int* capacity = vertex_capacity(u->source, u);
 
@@ -320,7 +322,8 @@ void graph_min_cut(Graph instance, Vertex source, Vertex target, MinCut result)
 
 void graph_clear(Graph instance)
 {
-    for (GraphBucket bucket = instance->firstBucket;
+    GraphBucket bucket;
+    for (bucket = instance->firstBucket;
         bucket;
         bucket = bucket->nextBucket)
     {
@@ -391,8 +394,8 @@ int main(void)
 
             return 1;
         }
-
-        for (String target = strtok(mid + 2, DELIMITERS);
+        String target;
+        for (target = strtok(mid + 2, DELIMITERS);
             target;
             target = strtok(NULL, DELIMITERS))
         {
@@ -411,8 +414,10 @@ int main(void)
     }
 
     long result = scan(&g);
-
-    printf("25z %ld %lf\n", result, (double)(clock() - start) / CLOCKS_PER_SEC);
+    clock_t end_time = clock();
+    double elapsed_time = ((double)(end_time - start)) * 1000 / CLOCKS_PER_SEC;
+    printf("Result: %ld\n", result);
+    printf("Elapsed time: %.3f milliseconds\n", elapsed_time);
     graph_clear(&g);
 
     return 0;
