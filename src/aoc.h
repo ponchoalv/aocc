@@ -195,6 +195,8 @@ static const long mega_byte = 1 << 20;
 /* aoc_da_append(&xs, 69); */
 /* aoc_da_append(&xs, 420); */
 /* aoc_da_append(&xs, 1337); */
+#define aoc_da_foreach(i, it, da) \
+  for (i = 0, it = (da)->items[i]; i < (da)->count; i++, it = (da)->items[i])
 
 #endif /* AOC_H_ */
 
