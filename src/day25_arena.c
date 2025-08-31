@@ -142,7 +142,7 @@ Vertex *queue_dequeue(Queue *q)
   return NULL;
 }
 
-static inline void graph_begin_bfs(Graph *g)
+static void graph_begin_bfs(Graph *g)
 {
   g->bfs_gen++;
 }
@@ -184,7 +184,7 @@ bool bfs_find_path(Graph *g, Vertex *source, Vertex *sink)
   return false;
 }
 
-int find_path_flow(Graph *g, Vertex *source, Vertex *sink)
+int find_path_flow(Vertex *source, Vertex *sink)
 {
   int min_flow = INT_MAX;
   Vertex *v;
@@ -266,7 +266,7 @@ int ford_fulkerson(Graph *g, Vertex *source, Vertex *sink)
 
   while (bfs_find_path(g, source, sink))
   {
-    int path_flow = find_path_flow(g, source, sink);
+    int path_flow = find_path_flow(source, sink);
     update_path_flow(g, source, sink, path_flow);
     max_flow += path_flow;
   }
