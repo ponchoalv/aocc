@@ -109,14 +109,17 @@ int main(int argc, char **argv)
             long max_right_connections = 0;
             const char *best_node;
             SetItem *left_item;
+            SetItem *connection_item;
+            Set *connections;
+            long node_count = 0;
+            const char *left_node;
             set_foreach(left_item, &left)
             {
-                const char *left_node = (char *)left_item->key.data;
-                Set *connections = dict_find(&graph, left_node, KEY_SIZE);
-                long node_count = 0;
+                left_node = (char *)left_item->key.data;
+                connections = dict_find(&graph, left_node, KEY_SIZE);
+                node_count = 0;
                 if (connections)
                 {
-                    SetItem *connection_item;
                     set_foreach(connection_item, connections)
                     {
                         if (set_find(&right, connection_item->key.data, KEY_SIZE))
@@ -159,11 +162,11 @@ int main(int argc, char **argv)
     }
 
     clock_t end_time = clock();
-    double elapsed_time = ((double)(end_time - start_time)) / CLOCKS_PER_SEC;
+    double elapsed_time = ((double)(end_time - start_time)) * 1000 / CLOCKS_PER_SEC;
     printf("Found exact solution after %ld attempts\n", attempt);
     printf("Result: %ld edges between %ld and %ld nodes\n", best_cut, best_left, best_right);
     printf("Product: %ld × %ld = %ld\n", best_left, best_right, best_left * best_right);
-    printf("Time taken: %.3f seconds\n", elapsed_time);
+    printf("Time taken: %.3f milliseconds\n", elapsed_time);
 
     arena_destroy(&arena);
     return 0;

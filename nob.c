@@ -27,7 +27,9 @@
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
-#define AOC_DAY "day25"
+#define AOC_YEAR "2023/"
+#define AOC_DAY "day24"
+#define LIBS "./libs/"
 
 int main(int argc, char **argv) {
   // This line enables the self-rebuilding. It detects when nob.c is updated and
@@ -45,6 +47,9 @@ int main(int argc, char **argv) {
   if (!nob_mkdir_if_not_exists(BUILD_FOLDER))
     return 1;
 
+  if (!nob_mkdir_if_not_exists(BUILD_FOLDER AOC_YEAR))
+    return 1;
+
   // The working horse of nob is the Nob_Cmd structure. It's a Dynamic Array of
   // strings which represent command line that you want to execute.
   Nob_Cmd cmd = {0};
@@ -58,22 +63,25 @@ int main(int argc, char **argv) {
   nob_cc_flags(&cmd);
   nob_cmd_append(&cmd, "-std=c89");
   nob_cmd_append(&cmd, "-O3");
+  nob_cmd_append(&cmd, "-I"LIBS);
   
   // Add GSL flags only for day24
-  if (strcmp(AOC_DAY, "day24") == 0) {
+  if (strcmp(AOC_DAY, "day24") == 0 && strcmp(AOC_YEAR, "2023/") == 0) {
     nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
     nob_cmd_append(&cmd, "-I/usr/local/Cellar/gsl/2.8/include");
+    nob_cmd_append(&cmd, "-I/opt/homebrew/Cellar/gsl/2.8/include");
     nob_cmd_append(&cmd, "-L/usr/local/Cellar/gsl/2.8/lib");
+    nob_cmd_append(&cmd, "-L/opt/homebrew/Cellar/gsl/2.8/lib");
   }
   
-  nob_cc_output(&cmd, BUILD_FOLDER AOC_DAY);
-  nob_cc_inputs(&cmd, SRC_FOLDER AOC_DAY ".c");
+  nob_cc_output(&cmd, BUILD_FOLDER AOC_YEAR AOC_DAY);
+  nob_cc_inputs(&cmd, SRC_FOLDER AOC_YEAR AOC_DAY ".c");
 
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))
     return 1;
 
-  nob_cmd_append(&cmd, BUILD_FOLDER AOC_DAY);
+  nob_cmd_append(&cmd, BUILD_FOLDER AOC_YEAR AOC_DAY);
   nob_cmd_append(&cmd, argv[1]);
   // nob_cmd_run_sync_and_reset() resets the cmd for you automatically
   if (!nob_cmd_run_sync_and_reset(&cmd))

@@ -135,7 +135,7 @@ int main()
 
     clock_t end_2 = clock();
     double time_spent_2 = (double)(end_2 - start_2) * 1000 / CLOCKS_PER_SEC;
-    printf("Time spent solving system: %f ms\n", time_spent_2);
+    printf("Time spent solving system: %.3f milliseconds\n", time_spent_2);
 
     gsl_multifit_nlinear_free(w);
     gsl_vector_free(varix);
