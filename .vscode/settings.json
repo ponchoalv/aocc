@@ -28,7 +28,8 @@
         "vector": "c",
         "dict_go_style.h": "c",
         "__locale": "c",
-        "__string": "c"
+        "__string": "c",
+        "dict.h": "c"
     },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",

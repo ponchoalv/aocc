@@ -27,8 +27,8 @@
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
-#define AOC_YEAR "2023/"
-#define AOC_DAY "day24"
+#define AOC_YEAR "2018/"
+#define AOC_DAY "day_6"
 #define LIBS "./libs/"
 
 int main(int argc, char **argv) {

@@ -84,6 +84,7 @@ struct AOC_Queue
 };
 
 /* AOC GRID FUNCTIONS */
+/* TODO: use an arean allocator for the grid */
 AOC_Grid aoc_grid_create(int r, int c, char elem);
 int aoc_parse_grid_from_input(AOC_Grid *grid, const char *input, Arena *arena);
 bool aoc_grid_append(AOC_Grid *grid, const char elem, Arena *arena);
