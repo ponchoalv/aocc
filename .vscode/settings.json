@@ -29,7 +29,8 @@
         "dict_go_style.h": "c",
         "__locale": "c",
         "__string": "c",
-        "dict.h": "c"
+        "dict.h": "c",
+        "set.h": "c"
     },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/**",
