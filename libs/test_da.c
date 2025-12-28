@@ -16,6 +16,18 @@ int main() {
     for (i = 0; i < 10; i++) {
         aoc_da_append(&arr, i*i, &arena);
     }
+    // aoc_da_remove_unordered(&arr, 0);
+    // int items[10];
+
+    aoc_da_foreach(i, it, &arr) {
+        printf("i: %zu, value: %d\n", i, it);
+    }
+    
+    int item;
+    aoc_da_shift(&arr, item);
+    // aoc_da_shift(&arr, item);
+    
+    printf("item shifted %d\n", item);
 
     aoc_da_foreach(i, it, &arr) {
         printf("i: %zu, value: %d\n", i, it);

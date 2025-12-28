@@ -183,6 +183,13 @@ static const long mega_byte = 1 << 20;
     (da)->items[j] = (da)->items[--(da)->count];                              \
   } while (0)
 
+#define aoc_da_shift(da, item)                                                \
+do {                                                                          \
+  assert((da)->count > 1);                                                    \
+  item = (da)->items[0];                                                      \
+  memmove((da)->items, &((da)->items[1]), sizeof(item) * --(da)->count);                     \
+} while (0)                                                                   
+
 /* Foreach over Dynamic Arrays. Example: */
 /* ```c */
 /* typedef struct { */
