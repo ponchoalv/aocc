@@ -41,7 +41,7 @@ void arena_destroy(Arena *self);
  * @note The arena must be destroyed using `arena_destroy()` to prevent memory leaks
  */
 Arena arena_create(long capacity) {
-    Arena arena = {};
+    Arena arena = {0};
     arena.data = malloc(capacity);
     assert(arena.data);
     arena.begin = arena.data;
@@ -76,11 +76,13 @@ static long arena_available(const Arena *self) {
 Arena arena_scratch_create(Arena *self, long capacity) {
     assert(arena_available(self) >= capacity);
     self->end -= capacity;
-    Arena scratch = {};
-    scratch.data = self->end;
-    scratch.begin = scratch.data;
-    scratch.end = scratch.begin + capacity;
-    return scratch;
+    { 
+     Arena scratch = {0};
+     scratch.data = self->end;
+     scratch.begin = scratch.data;
+     scratch.end = scratch.begin + capacity;
+     return scratch;
+   }
 }
 
 /**
@@ -141,10 +143,12 @@ void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
         return self->last;
     }
     assert(self->data <= ptr && ptr < self->last);
-    void *new_ptr = arena_malloc(self, count, size, align);
-    long total = count * size;
-    long max_old_total = (char *)self->last - (char *)ptr;
-    return memcpy(new_ptr, ptr, total < max_old_total ? total : max_old_total);
+    {
+        void *new_ptr = arena_malloc(self, count, size, align);
+        long total = count * size;
+        long max_old_total = (char *)self->last - (char *)ptr;
+        return memcpy(new_ptr, ptr, total < max_old_total ? total : max_old_total);
+    }
 }
 
 /**
