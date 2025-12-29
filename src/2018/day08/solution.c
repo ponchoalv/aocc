@@ -26,21 +26,21 @@ typedef struct Node {
   size_t count;
 } Node;
 
-Node *parse_nodes(Node *currentNode, Numbers *arr, Arena *arena) {
-  int children;
-  int metadata_count;
-  int current_metadata_val;
+Node *parse_nodes(Node *currentNode, int **arr, Arena *arena) {
+  int children = 0;
+  int metadata_count = 0;
+  int current_metadata_val = 0;
   int i = 0;
   if (currentNode == NULL) {
     currentNode = malloc(arena, currentNode, 1);
   }
 
-  aoc_da_shift(arr, children);
-  aoc_da_shift(arr, metadata_count);
+  children = *(*arr)++;
+  metadata_count =*(*arr)++;
 
   if (children == 0) {
     for (i = 0; i < metadata_count; i++) {
-      aoc_da_shift(arr, current_metadata_val);
+      current_metadata_val = *(*arr)++;
       aoc_da_append(&currentNode->metadata, current_metadata_val, arena);
     }
     return currentNode;
@@ -51,7 +51,7 @@ Node *parse_nodes(Node *currentNode, Numbers *arr, Arena *arena) {
   }
 
   for (i = 0; i < metadata_count; i++) {
-    aoc_da_shift(arr, current_metadata_val);
+    current_metadata_val = *(*arr)++;
     aoc_da_append(&currentNode->metadata, current_metadata_val, arena);
   }
 
@@ -107,7 +107,7 @@ static int solve_part1(FILE *file) {
     aoc_da_append(&arr, value, &arena);
   }
 
-  root = parse_nodes(NULL, &arr, &arena);
+  root = parse_nodes(NULL, &arr.items, &arena);
   if (root == NULL) {
     return -1;
   }
@@ -129,7 +129,7 @@ static int solve_part2(FILE *file) {
     aoc_da_append(&arr, value, &arena);
   }
 
-  root = parse_nodes(NULL, &arr, &arena);
+  root = parse_nodes(NULL, &arr.items, &arena);
   if (root == NULL) {
     return -1;
   }
