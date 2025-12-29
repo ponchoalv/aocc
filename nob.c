@@ -230,7 +230,7 @@ bool build_and_run_day(int year, int day, const char *input_file) {
   nob_cmd_append(&cmd, "-std=c89");
   nob_cmd_append(&cmd, "-g");
   nob_cmd_append(&cmd, "-Wpedantic");
-  nob_cmd_append(&cmd, "-O3");
+  // nob_cmd_append(&cmd, "-O3");s
   nob_cmd_append(&cmd, "-I" LIBS);
 
   // Add GSL flags for specific days that need it

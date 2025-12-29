@@ -1,4 +1,4 @@
-/* Advent of Code Template for day_8
+/* Advent of Code Template for day_9
  * Generated template for solving AoC problems
  * Keep this file C89 compatible!
  */
@@ -12,10 +12,11 @@
 #include "aoc.h"
 
 /* Problem-specific data structures */
-typedef struct {
-    /* TODO: Define your data structure here */
-    int placeholder;
-} ProblemData;
+typedef struct Marbles {
+    int *items;
+    size_t count;
+    size_t capacity;
+} Marbles;
 
 /* Function prototypes */
 static int solve_part1(FILE* file);
@@ -25,29 +26,42 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static int solve_part1(FILE* file) {
     Arena arena = arena_create(1024 * 1024); /* 1MB arena */
+    Marbles marbles = {0};
     int result = 0;
-    char line[256];
-    
-    /* TODO: Implement part 1 solution here
-     * Example: reading line by line
-     * while (fgets(line, sizeof(line), file)) {
-     *     // Process each line
-     *     // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
-     * }
-     * 
-     * Example: reading integers directly
-     * int value;
-     * while (fscanf(file, "%d", &value) == 1) {
-     *     // Process each integer
-     * }
-     */
-    
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file)) {
-        /* TODO: Process each line */
-        result++;
+    int players;
+    int last_marble_worth;
+    size_t i;
+    int value;
+    int last_marble_score = 0;
+    size_t last_marble_idx = 0;
+
+    fscanf(file, "%d players; last marble is worth %d points", &players, &last_marble_worth);
+
+    printf("players: %d, last marble is worth %d\n", players, last_marble_worth);
+
+    aoc_da_append(&marbles, last_marble_score, &arena);
+
+    for (i = 0; i < 9; i++) {
+        if (last_marble_score == 0) {
+            last_marble_score++;
+            last_marble_idx++;
+            aoc_da_append(&marbles, last_marble_score, &arena);
+        }
+
+        if (last_marble_idx + 2 == marbles.count) {
+            aoc_da_append(&marbles, ++last_marble_score, &arena);
+            last_marble_idx = marbles.count-1;
+        } else {
+            last_marble_idx = (last_marble_idx + 2 ) % marbles.count;
+            aoc_da_insert_at(&marbles, last_marble_idx, ++last_marble_score, &arena);
+        }
     }
     
+    aoc_da_foreach(i, value, &marbles) {
+        printf("%d ", value);
+    }
+    printf("\n");
+
     arena_destroy(&arena);
     return result;
 }
@@ -72,7 +86,7 @@ static int solve_part2(FILE* file) {
 
 /* Print formatted solution */
 static void print_solution(int part1_result, int part2_result, double time_ms) {
-    printf("=== day_8 Results ===\n");
+    printf("=== day_9 Results ===\n");
     printf("Part 1: %d\n", part1_result);
     printf("Part 2: %d\n", part2_result);
     printf("Time: %.3f ms\n", time_ms);
@@ -91,7 +105,7 @@ int main(int argc, char** argv) {
     if (argc > 1) {
         filename = argv[1];
     } else {
-        /* Default filename pattern - you may want to adjust this */
+        /* Default to input.txt in the same directory as this solution */
         filename = "input.txt";
     }
     
