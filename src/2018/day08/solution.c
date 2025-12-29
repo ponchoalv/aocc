@@ -9,7 +9,7 @@
 #include <time.h>
 
 #define AOC_IMPLEMENTATION
-#define AOC_DA_INIT_CAP 256
+#define AOC_DA_INIT_CAP 8
 #include "../../../libs/aoc.h"
 
 /* Problem-specific data structures */
@@ -97,7 +97,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file) {
-  Arena arena = arena_create(1024 * 1024 * 100); /* 100MB arena */
+  Arena arena = arena_create(1024 * 1024 * 4); /* 2MB arena */
   Numbers arr = {0};
   Node *root = NULL;
   int result = 0;
@@ -119,7 +119,7 @@ static int solve_part1(FILE *file) {
 
 /* Part 2 implementation */
 static int solve_part2(FILE *file) {
-  Arena arena = arena_create(1024 * 1024 * 101); /* 101MB arena */
+  Arena arena = arena_create(1024 * 1024 * 2); /* 4MB arena */
   Numbers arr = {0};
   Node *root = NULL;
   int result = 0;
