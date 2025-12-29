@@ -185,7 +185,7 @@ static const long mega_byte = 1 << 20;
 
 #define aoc_da_shift(da, item)                                                \
 do {                                                                          \
-  assert((da)->count > 1);                                                    \
+  assert((da)->count > 0);                                                    \
   item = (da)->items[0];                                                      \
   memmove((da)->items, &((da)->items[1]), sizeof(item) * --(da)->count);                     \
 } while (0)                                                                   
