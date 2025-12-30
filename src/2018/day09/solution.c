@@ -43,14 +43,13 @@ static int solve_part1(FILE *file) {
   size_t last_marble_worth;
   size_t i;
   long int value;
-  long int max_score;
+  long int max_score = 0;
   long int last_marble_score = 0;
   long int last_marble_idx = 0;
   long int *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
-
   printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
 
   aoc_da_append(&marbles, last_marble_score);
@@ -90,12 +89,7 @@ static int solve_part1(FILE *file) {
     /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
   }
 
-  /*3921594 is too high*/
-  /*453403 */
-  /*33409 must be too low */
-  /*112530 is too low*/
-  /*194501 is too low*/
-  /*192935 is too low*/
+
   printf("player turn: %zu\n", i % players);
   printf("max score %ld\n", max_score);
 
