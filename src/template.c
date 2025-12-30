@@ -7,9 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#define AOC_IMPLEMENTATION
-#include "aoc.h"
+#include "../../../libs/aoc_ds.h"
 
 /* Problem-specific data structures */
 typedef struct {
@@ -24,7 +22,6 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 
 /* Part 1 implementation */
 static int solve_part1(FILE* file) {
-    Arena arena = arena_create(1024 * 1024); /* 1MB arena */
     int result = 0;
     char line[256];
     
@@ -48,13 +45,11 @@ static int solve_part1(FILE* file) {
         result++;
     }
     
-    arena_destroy(&arena);
     return result;
 }
 
 /* Part 2 implementation */
 static int solve_part2(FILE* file) {
-    Arena arena = arena_create(1024 * 1024); /* 1MB arena */
     int result = 0;
     char line[256];
     
@@ -66,7 +61,6 @@ static int solve_part2(FILE* file) {
         result++;
     }
     
-    arena_destroy(&arena);
     return result;
 }
 
