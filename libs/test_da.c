@@ -29,12 +29,16 @@ int main() {
     
     printf("item shifted %d\n", item);
 
+    aoc_da_delat(&arr, 2, item);
+    
+    printf("item removed at 2 %d\n", item);
+
       aoc_da_foreach(i, it, &arr) {
         printf("i: %zu, value: %d\n", i, it);
     }
 
     // aoc_da_insertn(&arr, 2, 5, &arena);
-    aoc_da_insert_at(&arr, 2, 99, &arena);
+    aoc_da_insat(&arr, 2, 99, &arena);
     aoc_da_foreach(i, it, &arr) {
         printf("i: %zu, value: %d\n", i, it);
     }

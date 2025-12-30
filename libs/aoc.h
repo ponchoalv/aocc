@@ -155,8 +155,8 @@ static const long mega_byte = 1 << 20;
       while ((expected_capacity) > (da)->capacity) {                           \
         (da)->capacity *= 2;                                                   \
       }                                                                        \
-      (da)->items =                                                            \
-          realloc(arena, (da)->items, (da)->capacity * sizeof(*(da)->items));  \
+      (da)->items = realloc((arena), (da)->items,                              \
+                            (da)->capacity * sizeof(*(da)->items));            \
       assert((da)->items != NULL && "No more ram for you");                    \
     }                                                                          \
   } while (0)
@@ -164,7 +164,7 @@ static const long mega_byte = 1 << 20;
 /* Append an item to a dynamic array */
 #define aoc_da_append(da, item, arena)                                         \
   do {                                                                         \
-    aoc_da_reserve((da), (da)->count + 1, arena);                              \
+    aoc_da_reserve((da), (da)->count + 1, (arena));                            \
     (da)->items[(da)->count++] = (item);                                       \
   } while (0)
 
@@ -173,7 +173,7 @@ static const long mega_byte = 1 << 20;
 /* Append several items to a dynamic array */
 #define aoc_da_append_many(da, new_items, new_items_count, arena)              \
   do {                                                                         \
-    aoc_da_reserve((da), (da)->count + (new_items_count), arena);              \
+    aoc_da_reserve((da), (da)->count + (new_items_count), (arena));            \
     memcpy((da)->items + (da)->count, (new_items),                             \
            (new_items_count) * sizeof(*(da)->items));                          \
     (da)->count += (new_items_count);                                          \
@@ -181,7 +181,7 @@ static const long mega_byte = 1 << 20;
 
 #define aoc_da_resize(da, new_size, arena)                                     \
   do {                                                                         \
-    aoc_da_reserve((da), new_size, arena);                                     \
+    aoc_da_reserve((da), (new_size), (arena));                                 \
     (da)->count = (new_size);                                                  \
   } while (0)
 
@@ -194,27 +194,31 @@ static const long mega_byte = 1 << 20;
     (da)->items[j] = (da)->items[--(da)->count];                               \
   } while (0)
 
-#define aoc_da_shift(da, item)                                                 \
-  do {                                                                         \
-    assert((da)->count > 0);                                                   \
-    item = (da)->items[0];                                                     \
-    memmove((da)->items, &((da)->items[1]), sizeof(item) * --(da)->count);     \
-  } while (0)
-
 #define aoc_da_insertn(da, idx, n, arena)                                      \
   do {                                                                         \
     assert((idx) < (da)->count);                                               \
-    aoc_da_reserve((da), (da)->count + n, arena);                              \
-    memmove(&(da)->items[idx + n], &(da)->items[idx],                          \
-            sizeof(*(da)->items) * ((da)->count - idx));                       \
-    (da)->count += n;                                                          \
+    aoc_da_reserve((da), (da)->count + (n), (arena));                          \
+    memmove(&(da)->items[(idx) + (n)], &(da)->items[(idx)],                    \
+            sizeof(*(da)->items) * ((da)->count - (idx)));                     \
+    (da)->count += (n);                                                        \
   } while (0)
 
-#define aoc_da_insert_at(da, idx, item, arena)                                 \
+#define aoc_da_insat(da, idx, item, arena)                                     \
   do {                                                                         \
-    aoc_da_insertn(da, idx, 1, arena);                                         \
-    (da)->items[idx] = (item);                                                 \
+    aoc_da_insertn((da), (idx), 1, (arena));                                   \
+    (da)->items[(idx)] = (item);                                               \
   } while (0)
+
+#define aoc_da_delat(da, idx, item)                                            \
+  do {                                                                         \
+    assert((idx) < (da)->count);                                               \
+    item = (da)->items[(idx)];                                                 \
+    memmove(&(da)->items[(idx)], &((da)->items[(idx) + 1]),                    \
+            sizeof((da)->items[(idx)]) * (--(da)->count - (idx)));             \
+  } while (0)
+
+#define aoc_da_shift(da, item) aoc_da_delat((da), 0, (item))
+
 /* Foreach over Dynamic Arrays. Example: */
 /* ```c */
 /* typedef struct { */
@@ -229,7 +233,7 @@ static const long mega_byte = 1 << 20;
 /* aoc_da_append(&xs, 420); */
 /* aoc_da_append(&xs, 1337); */
 #define aoc_da_foreach(i, it, da)                                              \
-  for (i = 0, it = (da)->items[i]; i < (da)->count; i++, it = (da)->items[i])
+  for ((i) = 0, (it) = (da)->items[(i)]; (i) < (da)->count; (i)++, it = (da)->items[(i)])
 
 #endif /* AOC_H_ */
 
