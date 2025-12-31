@@ -110,7 +110,6 @@
  */
 
 #include <stddef.h>
-#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #ifndef ARENA_H
@@ -127,11 +126,11 @@
 #endif
 
 #ifndef DICT_FNV_OFFSET_BASIS
-#define DICT_FNV_OFFSET_BASIS 0xcbf29ce484222325ULL
+#define DICT_FNV_OFFSET_BASIS 0xcbf29ce484222325UL
 #endif
 
 #ifndef DICT_FNV_PRIME
-#define DICT_FNV_PRIME 0x00000100000001b3ULL
+#define DICT_FNV_PRIME 0x00000100000001b3UL
 #endif
 
 typedef struct Dict Dict;
@@ -228,17 +227,17 @@ static const long dict_branch_select = DICT_HASH_BITS - DICT_HASH_SHIFT;
  * @note If `size == 0`, the data pointers will be directly assigned rather than copied
  */
 Dict dict_create(Arena *arena, long size) {
-    Dict dict = {};
+    Dict dict = {0};
     dict.arena = arena;
     dict.data.size = size;
     dict.data.copy = arena_memcpy;
     return dict;
 }
 
-static uint64_t x__dict_hash_fnv1a(const char *key, long size) {
-    const uint64_t basis = DICT_FNV_OFFSET_BASIS;
-    const uint64_t prime = DICT_FNV_PRIME;
-    uint64_t hash = basis;
+static size_t x__dict_hash_fnv1a(const char *key, long size) {
+    const size_t basis = DICT_FNV_OFFSET_BASIS;
+    const size_t prime = DICT_FNV_PRIME;
+    size_t hash = basis;
     char const *byte;
     for (byte = key; byte < key + size; byte++) {
         hash ^= *byte;
@@ -247,7 +246,7 @@ static uint64_t x__dict_hash_fnv1a(const char *key, long size) {
     return hash;
 }
 
-static bool x__dict_key_equals(const DictItem *item, const void *key, long size) {
+static int x__dict_key_equals(const DictItem *item, const void *key, long size) {
     return item->key.size == size && !memcmp(item->key.data, key, size);
 }
 
@@ -274,11 +273,15 @@ static void x__dict_item_init(const Dict *self, DictItem *item, const void *key,
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
 void *dict_insert(Dict *self, const void *key, long size, void *data) {
+    DictItem **item;
+    uint64_t hash;
+
     if (!size) {
         size = strlen(key) + 1;
     }
-    DictItem **item = &self->begin;
-    uint64_t hash;
+    
+    item = &self->begin;
+    
     for (hash = x__dict_hash_fnv1a(key, size); *item; hash <<= dict_hash_shift) {
         if (!(*item)->key.size) {
             break;
@@ -309,12 +312,12 @@ void *dict_insert(Dict *self, const void *key, long size, void *data) {
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
 void *dict_remove(Dict *self, const void *key, long size) {
+    DictItem *item;
+    uint64_t hash;
     if (!size) {
         size = strlen(key) + 1;
     }
-    DictItem *item;
     item = self->begin;
-    uint64_t hash;
     for (hash = x__dict_hash_fnv1a(key, size); item; hash <<= dict_hash_shift) {
         if (x__dict_key_equals(item, key, size)) {
             item->key.size = 0;
@@ -335,11 +338,12 @@ void *dict_remove(Dict *self, const void *key, long size) {
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
 void *dict_find(const Dict *self, const void *key, long size) {
+    DictItem *item;
+    uint64_t hash;
     if (!size) {
         size = strlen(key) + 1;
     }
-    DictItem *item = self->begin;
-    uint64_t hash;
+    item = self->begin;
     for (hash = x__dict_hash_fnv1a(key, size); item; hash <<= dict_hash_shift) {
         if (x__dict_key_equals(item, key, size)) {
             return item->data;
@@ -357,11 +361,11 @@ void *dict_find(const Dict *self, const void *key, long size) {
  * @note If no arena allocator is passed, the arena allocator of the dict is used
  */
 Dict dict_clone(const Dict *self, Arena *arena) {
-    Dict dict = {};
+    DictItem *item;
+    Dict dict = {0};
     dict.arena = arena ? arena : self->arena;
     dict.data = self->data;
     
-    DictItem *item;
     dict_foreach(item, self) {
        dict_insert(&dict, item->key.data, item->key.size, item->data);
     }
@@ -376,11 +380,13 @@ Dict dict_clone(const Dict *self, Arena *arena) {
  * @note If no arena allocator is passed, the arena allocator of the dict is used
  */
 DictItem *dict_items(const Dict *self, Arena *arena) {
-    arena = arena ? arena : self->arena;
-    DictItem *items = arena_malloc(arena, self->length, sizeof(DictItem), sizeof(void *));
-    long index = 0;
-    
     DictItem *item;
+    DictItem *items;
+    long index = 0;
+
+    arena = arena ? arena : self->arena;
+    items = arena_malloc(arena, self->length, sizeof(DictItem), sizeof(void *));
+    
     dict_foreach(item, self) {
         items[index++] = *item;
     }

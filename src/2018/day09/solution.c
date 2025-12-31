@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "../../../libs/aoc_ds.h"
+
+#define AOC_IMPLEMENTATION
+#include "../../../libs/aoc.h"
 
 /* Problem-specific data structures */
 typedef struct Marbles {
@@ -37,37 +39,33 @@ void print_marbles(Marbles *marbles, size_t lmi, int player) {
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file) {
+  Arena arena = arena_create(mega_byte * 10); /* 1MB arena */
   Marbles marbles = {0};
-  int result = 0;
   size_t players;
   size_t last_marble_worth;
   size_t i;
-  long int value;
-  long int max_score = 0;
-  long int last_marble_score = 0;
-  long int last_marble_idx = 0;
-  long int *players_arr = NULL;
+  int value;
+  int max_score = 0;
+  size_t last_marble_score = 0;
+  int last_marble_idx = 0;
+  int *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
   printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
 
-  aoc_da_append(&marbles, last_marble_score);
-  players_arr = calloc(players, sizeof(long int));
-  /*print_marbles(&marbles, (size_t)last_marble_idx, -1);*/
+  aoc_da_append(&marbles, last_marble_score, &arena);
+  players_arr = arena_calloc(&arena, players, sizeof(long int), sizeof(void *));
   for (i = 0; last_marble_score < last_marble_worth; i++) {
     if (last_marble_score == 0) {
       last_marble_idx++;
       last_marble_score++;
-      aoc_da_append(&marbles, last_marble_score);
+      aoc_da_append(&marbles, last_marble_score, &arena);
     } else if ((last_marble_score + 1) % 23 == 0) {
-      /*printf("last_marble_score: %ld, last_marble_idx: %ld, mables.count :%zu, mables.capacity: %zu\n", last_marble_score, last_marble_idx, marbles.count, marbles.capacity);*/
       last_marble_idx -= 7;
       last_marble_idx = last_marble_idx < 0
                             ? (long int)marbles.count + last_marble_idx
                             : last_marble_idx;
-      /*printf("last_marble_score: %ld, last_marble_idx: %ld, mables.count :%zu, mables.capacity: %zu\n", last_marble_score, last_marble_idx, marbles.count, marbles.capacity);*/
-      /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
       players_arr[i % players] += last_marble_score + 1;
       aoc_da_delat(&marbles, (size_t)last_marble_idx, value);
       players_arr[i % players] += value;
@@ -75,43 +73,26 @@ static int solve_part1(FILE *file) {
         max_score = players_arr[i % players];
       }
       last_marble_score += 1;
-      /*printf("last_marble_score: %ld, last_marble_idx: %ld, mables.count :%zu, mables.capacity: %zu\n", last_marble_score, last_marble_idx, marbles.count, marbles.capacity);*/
-      /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
     } else if ((size_t)last_marble_idx + 2 == marbles.count) {
       last_marble_score++;  
-      aoc_da_append(&marbles, last_marble_score);
+      aoc_da_append(&marbles, last_marble_score, &arena);
       last_marble_idx = marbles.count - 1;
     } else {
       last_marble_idx = (last_marble_idx + 2) % marbles.count;
       last_marble_score++;
-      aoc_da_insat(&marbles, (size_t)last_marble_idx, last_marble_score);
+      aoc_da_insat(&marbles, (size_t)last_marble_idx, last_marble_score,
+                   &arena);
     }
     /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
   }
 
-
-  printf("player turn: %zu\n", i % players);
-  printf("max score %ld\n", max_score);
-
-  aoc_da_free(marbles);
-
-  return result;
+  arena_destroy(&arena);
+  return max_score;
 }
 
 /* Part 2 implementation */
-static int solve_part2(FILE *file) {
-  int result = 0;
-  char line[256];
-
-  /* TODO: Implement part 2 solution here */
-
-  /* Remove this placeholder code and implement your solution */
-  while (fgets(line, sizeof(line), file)) {
-    /* TODO: Process each line */
-    result++;
-  }
-
-  return result;
+static int solve_part2() {
+   return 1;
 }
 
 /* Print formatted solution */

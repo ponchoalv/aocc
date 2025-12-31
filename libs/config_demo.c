@@ -22,19 +22,38 @@
 #include <stdio.h>
 
 int main(void) {
-    Arena arena = arena_create(4096);
+    Arena arena = arena_create(1024 * 1024);
+    Dict dict;
+    Set set;
+
+    int num = 0;
+    int *numdict;
     
     printf("Configuration Demo\n");
     printf("==================\n\n");
     
     /* Create instances to show structure sizes */
-    Dict dict = dict_create(&arena, sizeof(int));
-    Set set = set_create(&arena);
+    dict = dict_create(&arena, sizeof(int));
+    set = set_create(&arena);
     
+    num = 42;
     /* Add some test data */
-    dict_insert(&dict, "test", 0, &(int){42});
+    dict_insert(&dict, "test", 0, &num);
+    num = 46;
+    dict_insert(&dict, "test1", 0, &num);
+    num = 50;
+    dict_insert(&dict, "test2", 0, &num);
+
     set_insert(&set, "test", 0);
     
+
+    // numdict = dict_find(&dict, "test", 0);
+
+    if (numdict) {
+       printf("value at test :%d\n", *numdict);
+    }
+
+
     printf("Configuration Settings:\n");
     printf("  DICT_HASH_SHIFT: %d (children per node: %d)\n", 
            DICT_HASH_SHIFT, 1 << DICT_HASH_SHIFT);

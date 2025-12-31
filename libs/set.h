@@ -151,7 +151,6 @@
  */
 
 #include <stddef.h>
-#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #ifndef ARENA_H
@@ -168,11 +167,11 @@
 #endif
 
 #ifndef SET_FNV_OFFSET_BASIS
-#define SET_FNV_OFFSET_BASIS 0xcbf29ce484222325ULL
+#define SET_FNV_OFFSET_BASIS 0xcbf29ce484222325UL
 #endif
 
 #ifndef SET_FNV_PRIME
-#define SET_FNV_PRIME 0x00000100000001b3ULL
+#define SET_FNV_PRIME 0x00000100000001b3UL
 #endif
 
 typedef struct Set Set;
@@ -240,6 +239,14 @@ struct SetItem
         if ((var)->key.size)
 #endif
 
+
+#ifndef BOOL_H_
+#define BOOL_H_
+  #define bool int
+  #define false 0
+  #define true 1
+#endif
+
 /* Public API functions */
 Set set_create(Arena *arena);
 bool set_insert(Set *self, const void *key, long size);
@@ -270,7 +277,7 @@ static const long set_branch_select = SET_HASH_BITS - SET_HASH_SHIFT;
  */
 Set set_create(Arena *arena)
 {
-    Set set = {};
+    Set set = {0};
     set.arena = arena;
     return set;
 }
@@ -310,12 +317,15 @@ static void x__set_item_init(const Set *self, SetItem *item, const void *key, lo
  */
 bool set_insert(Set *self, const void *key, long size)
 {
+    SetItem **item;
+    uint64_t hash;
     if (!size)
     {
         size = strlen(key) + 1;
     }
-    SetItem **item = &self->begin;
-    uint64_t hash;
+    
+    item = &self->begin;
+
     for (hash = x__set_hash_fnv1a(key, size); *item; hash <<= set_hash_shift)
     {
         if (!(*item)->key.size)
@@ -352,12 +362,14 @@ bool set_insert(Set *self, const void *key, long size)
  */
 bool set_remove(Set *self, const void *key, long size)
 {
+    SetItem *item;
+    uint64_t hash;
+    
     if (!size)
     {
         size = strlen(key) + 1;
     }
-    SetItem *item = self->begin;
-    uint64_t hash;
+    item = self->begin;
     for (hash = x__set_hash_fnv1a(key, size); item; hash <<= set_hash_shift)
     {
         if (x__set_key_equals(item, key, size))
@@ -381,12 +393,13 @@ bool set_remove(Set *self, const void *key, long size)
  */
 bool set_find(const Set *self, const void *key, long size)
 {
+    SetItem *item;
+    uint64_t hash;
     if (!size)
     {
         size = strlen(key) + 1;
     }
-    SetItem *item = self->begin;
-    uint64_t hash;
+    item = self->begin;
     for (hash = x__set_hash_fnv1a(key, size); item; hash <<= set_hash_shift)
     {
         if (x__set_key_equals(item, key, size))
@@ -407,9 +420,10 @@ bool set_find(const Set *self, const void *key, long size)
  */
 Set set_clone(const Set *self, Arena *arena)
 {
-    Set dict = {};
-    dict.arena = arena ? arena : self->arena;
     SetItem *item;
+    Set dict = {0};
+    dict.arena = arena ? arena : self->arena;
+    
     set_foreach(item, self)
     {
         set_insert(&dict, item->key.data, item->key.size);
@@ -426,10 +440,11 @@ Set set_clone(const Set *self, Arena *arena)
  */
 SetItem *set_items(const Set *self, Arena *arena)
 {
-    arena = arena ? arena : self->arena;
+    SetItem *item;
     SetItem *items = arena_malloc(arena, self->length, sizeof(SetItem), sizeof(void *));
     long index = 0;
-    SetItem *item;
+
+    arena = arena ? arena : self->arena;
     set_foreach(item, self)
     {
         items[index++] = *item;
@@ -447,8 +462,8 @@ SetItem *set_items(const Set *self, Arena *arena)
  */
 Set set_union(const Set *self, const Set *other, Arena *arena)
 {
-    Set set = set_clone(self, arena);
     SetItem *item;
+    Set set = set_clone(self, arena);
     set_foreach(item, other)
     {
         set_insert(&set, item->key.data, item->key.size);
@@ -465,8 +480,8 @@ Set set_union(const Set *self, const Set *other, Arena *arena)
  */
 Set set_intersection(const Set *self, const Set *other, Arena *arena)
 {
-    Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
+    Set set = set_create(arena ? arena : self->arena);
     set_foreach(item, self)
     {
         if (set_find(other, item->key.data, item->key.size))
@@ -486,8 +501,8 @@ Set set_intersection(const Set *self, const Set *other, Arena *arena)
  */
 Set set_difference(const Set *self, const Set *other, Arena *arena)
 {
-    Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
+    Set set = set_create(arena ? arena : self->arena);
     set_foreach(item, self)
     {
         if (!set_find(other, item->key.data, item->key.size))
@@ -507,8 +522,8 @@ Set set_difference(const Set *self, const Set *other, Arena *arena)
  */
 Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena)
 {
-    Set set = set_create(arena ? arena : self->arena);
     SetItem *item;
+    Set set = set_create(arena ? arena : self->arena);
     set_foreach(item, self)
     {
         if (!set_find(other, item->key.data, item->key.size))

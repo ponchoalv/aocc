@@ -9,7 +9,7 @@
 #include <time.h>
 
 #define AOC_IMPLEMENTATION
-#include "aoc.h"
+#include "../../../libs/aoc.h"
 
 /* Problem-specific data structures */
 typedef struct {
@@ -492,7 +492,7 @@ static int solve_part1(void) {
   AOC_Path_leghts all_paths = {0};
 
   start = clock();
-  result = aoc_parse_grid_from_input(&grid, "src/2023/day23/input.txt", &arena);
+  result = aoc_parse_grid_from_input(&grid, "input.txt", &arena);
 
   if (result) {
     goto clean;

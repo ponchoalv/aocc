@@ -1,9 +1,9 @@
 #define AOC_IMPLEMENTATION
-#include "aoc.h"
+#include "../../libs/aoc.h"
 #define DICT_IMPLEMENTATION
-#include "dict.h"
+#include "../../libs/dict.h"
 #define SET_IMPLEMENTATION
-#include "set.h"
+#include "../../libs/set.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -372,7 +372,7 @@ int main(int argc, char **argv)
   {
     if (sscanf(line, "%3s: %[^\n]", key, values_str) == 2)
     {
-      values = aoc_split_values(&arena, values_str, &value_count);
+      values = aoc_split_values(values_str, &value_count, &arena);
 
       for (i = 0; i < value_count; i++)
       {

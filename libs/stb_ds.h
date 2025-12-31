@@ -83,7 +83,7 @@ DOCUMENTATION
           Frees the array.
 
       arrlen:
-        ptrdiff_t arrlen(T*);
+        ptrdiff_t f(T*);
           Returns the number of elements in the array.
 
       arrlenu:
@@ -401,7 +401,7 @@ CREDITS
 #define arrpush     stbds_arrput
 #define arrpop      stbds_arrpop
 #define arrfree     stbds_arrfree
-#define arraddn     stbds_arraddn // deprecated, use one of the following instead:
+#define arraddn     stbds_arraddn
 #define arraddnptr  stbds_arraddnptr
 #define arraddnindex stbds_arraddnindex
 #define arrsetlen   stbds_arrsetlen
