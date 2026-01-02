@@ -12,7 +12,7 @@
 #include "../../../libs/stb_ds.h"
 
 /* Problem-specific data structures */
-typedef long int* Marbles;
+typedef size_t* Marbles;
 
 /* Function prototypes */
 static int solve_part1(FILE *file);
@@ -39,19 +39,19 @@ static int solve_part1(FILE *file) {
   size_t players;
   size_t last_marble_worth;
   size_t i;
-  int value;
-  int max_score = 0;
+  size_t value;
+  size_t  max_score = 0;
   size_t last_marble_score = 0;
-  int last_marble_idx = 0;
-  int *players_arr = NULL;
+  long int last_marble_idx = 0;
+  size_t *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
   printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
 
   arrput(marbles, last_marble_score);
-  players_arr = calloc(players, sizeof(long int));
-  for (i = 0; last_marble_score < last_marble_worth; i++) {
+  players_arr = calloc(players, sizeof(size_t));
+  for (i = 0; last_marble_score <= last_marble_worth; i++) {
     if (last_marble_score == 0) {
       last_marble_idx++;
       last_marble_score++;
@@ -85,8 +85,55 @@ static int solve_part1(FILE *file) {
 }
 
 /* Part 2 implementation */
-static int solve_part2() {
-   return 1;
+static int solve_part2(FILE *file) {
+  Marbles marbles = NULL;
+  size_t players;
+  size_t last_marble_worth;
+  size_t i;
+  size_t value;
+  size_t  max_score = 0;
+  size_t last_marble_score = 0;
+  long int last_marble_idx = 0;
+  size_t *players_arr = NULL;
+
+  fscanf(file, "%zu players; last marble is worth %zu points", &players,
+         &last_marble_worth);
+  printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
+  last_marble_worth *= 100;
+
+  arrput(marbles, last_marble_score);
+  players_arr = calloc(players, sizeof(size_t));
+  for (i = 0; last_marble_score <= last_marble_worth; i++) {
+    if (last_marble_score == 0) {
+      last_marble_idx++;
+      last_marble_score++;
+      arrput(marbles, last_marble_score);
+    } else if ((last_marble_score + 1) % 23 == 0) {
+      last_marble_idx -= 7;
+      last_marble_idx = last_marble_idx < 0
+                            ? (long int)arrlen(marbles) + last_marble_idx
+                            : last_marble_idx;
+      players_arr[i % players] += last_marble_score + 1;
+      value = marbles[(size_t)last_marble_idx];
+      arrdel(marbles, (size_t)last_marble_idx);
+      players_arr[i % players] += value;
+      if (players_arr[i % players] > max_score) {
+        max_score = players_arr[i % players];
+      }
+      last_marble_score += 1;
+    } else if ((size_t)last_marble_idx + 2 == (size_t)arrlen(marbles)) {
+      last_marble_score++;  
+      arrput(marbles, last_marble_score);
+      last_marble_idx = arrlen(marbles) - 1;
+    } else {
+      last_marble_idx = (last_marble_idx + 2) % arrlen(marbles);
+      last_marble_score++;
+      arrins(marbles, (size_t)last_marble_idx, last_marble_score);
+    }
+    /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
+  }
+
+  return max_score;
 }
 
 /* Print formatted solution */
