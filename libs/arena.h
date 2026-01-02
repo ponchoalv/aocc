@@ -10,14 +10,15 @@
 /**
  * @brief Represents an arena allocator
  *
- * An arena manages a fixed block of memory, enabling fast allocations without explicit cleanup.
- * Memory is allocated sequentially, allowing for recycling of previously allocated regions.
+ * An arena manages a fixed block of memory, enabling fast allocations without
+ * explicit cleanup. Memory is allocated sequentially, allowing for recycling of
+ * previously allocated regions.
  */
 typedef struct {
-    void *data;
-    void *last;
-    char *begin;
-    char *end;
+  void *data;
+  void *last;
+  char *begin;
+  char *end;
 } Arena;
 
 Arena arena_create(long capacity);
@@ -28,9 +29,12 @@ void *arena_malloc(Arena *self, long count, long size, long align);
 void *arena_calloc(Arena *self, long count, long size, long align);
 void *arena_realloc(Arena *self, void *ptr, long count, long size, long align);
 void *arena_memcpy(void *dest, const void *src, long size);
-void *arena_memdup(Arena *self, const void *src, long count, long size, long align);
+void *arena_memdup(Arena *self, const void *src, long count, long size,
+                   long align);
 void arena_scratch_destroy(Arena *self, Arena scratch);
 void arena_destroy(Arena *self);
+
+static const long mega_byte = 1 << 20;
 
 #endif
 #ifdef ARENA_IMPLEMENTATION
@@ -38,15 +42,16 @@ void arena_destroy(Arena *self);
  * @brief Create a new arena
  * @param capacity Size of the base memory region in bytes
  * @return New arena instance
- * @note The arena must be destroyed using `arena_destroy()` to prevent memory leaks
+ * @note The arena must be destroyed using `arena_destroy()` to prevent memory
+ * leaks
  */
 Arena arena_create(long capacity) {
-    Arena arena = {0};
-    arena.data = malloc(capacity);
-    assert(arena.data);
-    arena.begin = arena.data;
-    arena.end = arena.begin + capacity;
-    return arena;
+  Arena arena = {0};
+  arena.data = malloc(capacity);
+  assert(arena.data);
+  arena.begin = arena.data;
+  arena.end = arena.begin + capacity;
+  return arena;
 }
 
 /**
@@ -55,7 +60,7 @@ Arena arena_create(long capacity) {
  * @return Size of occupied memory in bytes
  */
 long arena_occupied(const Arena *self) {
-    return self->begin - (char *)self->data;
+  return self->begin - (char *)self->data;
 }
 
 /**
@@ -64,25 +69,26 @@ long arena_occupied(const Arena *self) {
  * @return Size of available memory in bytes
  */
 static long arena_available(const Arena *self) {
-    return self->end - self->begin;
+  return self->end - self->begin;
 }
 
 /**
- * @brief Create a new scratch arena at the end of the available space of the parent arena
+ * @brief Create a new scratch arena at the end of the available space of the
+ * parent arena
  * @param self Pointer to the parent arena
  * @param capacity Size of the base memory region in bytes
  * @return New scratch arena instance
  */
 Arena arena_scratch_create(Arena *self, long capacity) {
-    assert(arena_available(self) >= capacity);
-    self->end -= capacity;
-    { 
-     Arena scratch = {0};
-     scratch.data = self->end;
-     scratch.begin = scratch.data;
-     scratch.end = scratch.begin + capacity;
-     return scratch;
-   }
+  assert(arena_available(self) >= capacity);
+  self->end -= capacity;
+  {
+    Arena scratch = {0};
+    scratch.data = self->end;
+    scratch.begin = scratch.data;
+    scratch.end = scratch.begin + capacity;
+    return scratch;
+  }
 }
 
 /**
@@ -92,17 +98,18 @@ Arena arena_scratch_create(Arena *self, long capacity) {
  * @param size Size of a single object in bytes
  * @param align Requested alignment in bytes
  * @return Pointer to the allocated memory
- * @note This function will trigger an assertion failure if the arena runs out of memory
+ * @note This function will trigger an assertion failure if the arena runs out
+ * of memory
  */
 void *arena_malloc(Arena *self, long count, long size, long align) {
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
-    return malloc(count * size);
+  return malloc(count * size);
 #endif
-    long padding = -(uintptr_t)self->begin & (align - 1);
-    assert(count <= (arena_available(self) - padding) / size);
-    self->last = self->begin + padding;
-    self->begin += padding + count * size;
-    return self->last;
+  long padding = -(uintptr_t)self->begin & (align - 1);
+  assert(count <= (arena_available(self) - padding) / size);
+  self->last = self->begin + padding;
+  self->begin += padding + count * size;
+  return self->last;
 }
 
 /**
@@ -114,8 +121,8 @@ void *arena_malloc(Arena *self, long count, long size, long align) {
  * @return Pointer to the allocated memory
  */
 void *arena_calloc(Arena *self, long count, long size, long align) {
-    void *ptr = arena_malloc(self, count, size, align);
-    return memset(ptr, 0, count * size);
+  void *ptr = arena_malloc(self, count, size, align);
+  return memset(ptr, 0, count * size);
 }
 
 /**
@@ -127,28 +134,29 @@ void *arena_calloc(Arena *self, long count, long size, long align) {
  * @param align Requested alignment in bytes
  * @return Pointer to the allocated memory
  * @note If `ptr` is a null pointer, the function behaves like `arena_malloc()`
- * @note If `ptr` is the last allocated object of the arena, the alignment will be unchanged
+ * @note If `ptr` is the last allocated object of the arena, the alignment will
+ * be unchanged
  */
 void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
-    return realloc(ptr, count * size);
+  return realloc(ptr, count * size);
 #endif
-    if (!ptr) {
-        return arena_malloc(self, count, size, align);
-    }
-    if (ptr == self->last) {
-        self->begin = self->last;
-        assert(count <= arena_available(self) / size);
-        self->begin += count * size;
-        return self->last;
-    }
-    assert(self->data <= ptr && ptr < self->last);
-    {
-        void *new_ptr = arena_malloc(self, count, size, align);
-        long total = count * size;
-        long max_old_total = (char *)self->last - (char *)ptr;
-        return memcpy(new_ptr, ptr, total < max_old_total ? total : max_old_total);
-    }
+  if (!ptr) {
+    return arena_malloc(self, count, size, align);
+  }
+  if (ptr == self->last) {
+    self->begin = self->last;
+    assert(count <= arena_available(self) / size);
+    self->begin += count * size;
+    return self->last;
+  }
+  assert(self->data <= ptr && ptr < self->last);
+  {
+    void *new_ptr = arena_malloc(self, count, size, align);
+    long total = count * size;
+    long max_old_total = (char *)self->last - (char *)ptr;
+    return memcpy(new_ptr, ptr, total < max_old_total ? total : max_old_total);
+  }
 }
 
 /**
@@ -159,7 +167,7 @@ void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
  * @return Pointer to the destination
  */
 void *arena_memcpy(void *dest, const void *src, long size) {
-    return memcpy(dest, src, size);
+  return memcpy(dest, src, size);
 }
 
 /**
@@ -171,9 +179,10 @@ void *arena_memcpy(void *dest, const void *src, long size) {
  * @param align Requested alignment in bytes
  * @return Pointer to the duplicated memory
  */
-void *arena_memdup(Arena *self, const void *src, long count, long size, long align) {
-    void *ptr = arena_malloc(self, count, size, align);
-    return memcpy(ptr, src, count * size);
+void *arena_memdup(Arena *self, const void *src, long count, long size,
+                   long align) {
+  void *ptr = arena_malloc(self, count, size, align);
+  return memcpy(ptr, src, count * size);
 }
 
 /**
@@ -183,22 +192,18 @@ void *arena_memdup(Arena *self, const void *src, long count, long size, long ali
  * @note Scratch arenas must be destroyed in inverse creation order
  */
 void arena_scratch_destroy(Arena *self, Arena scratch) {
-    assert(scratch.data == self->end);
-    self->end = scratch.end;
+  assert(scratch.data == self->end);
+  self->end = scratch.end;
 }
 
 /**
  * @brief Destroy an arena and free its base memory region
  * @param self Pointer to an arena
  */
-void arena_destroy(Arena *self) {
-    free(self->data);
-}
+void arena_destroy(Arena *self) { free(self->data); }
 
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
-const char *__asan_default_options() {
-    return "detect_leaks=0";
-}
+const char *__asan_default_options() { return "detect_leaks=0"; }
 #endif
 
 #endif

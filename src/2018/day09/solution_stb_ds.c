@@ -12,7 +12,7 @@
 #include "../../../libs/stb_ds.h"
 
 /* Problem-specific data structures */
-typedef size_t* Marbles;
+typedef size_t *Marbles;
 
 /* Function prototypes */
 static int solve_part1(FILE *file);
@@ -40,14 +40,15 @@ static int solve_part1(FILE *file) {
   size_t last_marble_worth;
   size_t i;
   size_t value;
-  size_t  max_score = 0;
+  size_t max_score = 0;
   size_t last_marble_score = 0;
   long int last_marble_idx = 0;
   size_t *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
-  printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
+  printf("players: %zu, last marble is worth %zu\n", players,
+         last_marble_worth);
 
   arrput(marbles, last_marble_score);
   players_arr = calloc(players, sizeof(size_t));
@@ -70,7 +71,7 @@ static int solve_part1(FILE *file) {
       }
       last_marble_score += 1;
     } else if ((size_t)last_marble_idx + 2 == (size_t)arrlen(marbles)) {
-      last_marble_score++;  
+      last_marble_score++;
       arrput(marbles, last_marble_score);
       last_marble_idx = arrlen(marbles) - 1;
     } else {
@@ -91,15 +92,16 @@ static int solve_part2(FILE *file) {
   size_t last_marble_worth;
   size_t i;
   size_t value;
-  size_t  max_score = 0;
+  size_t max_score = 0;
   size_t last_marble_score = 0;
   long int last_marble_idx = 0;
   size_t *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
-  printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
-  last_marble_worth *= 100;
+  printf("players: %zu, last marble is worth %zu\n", players,
+         last_marble_worth);
+  // last_marble_worth *= 100;
 
   arrput(marbles, last_marble_score);
   players_arr = calloc(players, sizeof(size_t));
@@ -122,7 +124,7 @@ static int solve_part2(FILE *file) {
       }
       last_marble_score += 1;
     } else if ((size_t)last_marble_idx + 2 == (size_t)arrlen(marbles)) {
-      last_marble_score++;  
+      last_marble_score++;
       arrput(marbles, last_marble_score);
       last_marble_idx = arrlen(marbles) - 1;
     } else {

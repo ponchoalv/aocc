@@ -213,9 +213,10 @@ static const long mega_byte = 1 << 20;
 /* aoc_da_append(&xs, 420); */
 /* aoc_da_append(&xs, 1337); */
 #define aoc_da_foreach(i, it, da)                                              \
-  for ((i) = 0, (it) = (da)->items[(i)]; (i) < (da)->count; (i)++, it = (da)->items[(i)])
+  for ((i) = 0, (it) = (da)->items[(i)]; (i) < (da)->count;                    \
+       (i)++, it = (da)->items[(i)])
 
-/* Some simple math stuff for aoc */    
+/* Some simple math stuff for aoc */
 /**
  * Fast GCD using Euclidean algorithm
  */
@@ -306,7 +307,7 @@ void aoc_grid_destroy(AOC_Grid *grid) {
 }
 
 aoc_bool aoc_grid_get_at(const AOC_Grid *grid, const int r, const int c,
-                     char *out) {
+                         char *out) {
   if (grid->r <= r || grid->c <= c) {
 #ifndef NDEBUG
     printf("[DEBUG] r:%d c:%d one of both of them is/are invalid.\n", r, c);
@@ -343,7 +344,7 @@ aoc_bool aoc_grid_find(const AOC_Grid *grid, const char chr, AOC_Vec2 *out) {
 }
 
 aoc_bool aoc_grid_find_at_row(const AOC_Grid *grid, int r, const char chr,
-                          AOC_Vec2 *out) {
+                              AOC_Vec2 *out) {
   AOC_Vec2 p = {0};
   int c = 0;
   for (c = 0; c < grid->c; c++) {
@@ -405,7 +406,7 @@ char **aoc_split_values(const char *values_str, long *count, Arena *arena) {
   return values;
 }
 
-/* Some simple math stuff for aoc */    
+/* Some simple math stuff for aoc */
 /**
  * Fast GCD using Euclidean algorithm
  */
@@ -424,9 +425,7 @@ long gcd(long a, long b) {
 /**
  * LCM using GCD
  */
-long lcm(long a, long b) {
-  return labs(a * b) / gcd(a, b);
-}
+long lcm(long a, long b) { return labs(a * b) / gcd(a, b); }
 
 /* // void aoc_queue_init(AOC_Queue *queue)
 // {

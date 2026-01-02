@@ -36,7 +36,7 @@ Node *parse_nodes(Node *currentNode, int **arr, Arena *arena) {
   }
 
   children = *(*arr)++;
-  metadata_count =*(*arr)++;
+  metadata_count = *(*arr)++;
 
   if (children == 0) {
     for (i = 0; i < metadata_count; i++) {
