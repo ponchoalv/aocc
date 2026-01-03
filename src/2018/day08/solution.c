@@ -8,32 +8,35 @@
 #include <string.h>
 #include <time.h>
 
-#define AOC_IMPLEMENTATION
-#define AOC_DA_INIT_CAP 8
-#include "../../../libs/aoc.h"
+#define ARENA_IMPLEMENTATION
+#include "../../../libs/arena.h"
+
+#define AOC_REALLOC(A, P, N)                                                   \
+  arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
+
+// #define malloc(A, P, N) arena_malloc(A, N, sizeof(*(P)), __alignof__(*(P)))
+
+#define PCH_DS_IMPLEMENTATION
+#define PCH_INIT_CAP 1
+#include "../../../libs/pch_ds.h"
 
 /* Problem-specific data structures */
-typedef struct {
-  int *items;
-  size_t capacity;
-  size_t count;
-} Numbers;
+typedef int *Numbers;
 
 typedef struct Node {
   Numbers metadata;
-  struct Node **items;
-  size_t capacity;
-  size_t count;
+  struct Node *children;
 } Node;
 
-Node *parse_nodes(Node *currentNode, int **arr, Arena *arena) {
+Node parse_node(int **arr, Arena *arena) {
   int children = 0;
   int metadata_count = 0;
   int current_metadata_val = 0;
   int i = 0;
-  if (currentNode == NULL) {
-    currentNode = malloc(arena, currentNode, 1);
-  }
+  Node currentNode = {0};
+  currentNode.children = NULL;
+
+  arrinit(currentNode.children, arena);
 
   children = *(*arr)++;
   metadata_count = *(*arr)++;
@@ -41,48 +44,48 @@ Node *parse_nodes(Node *currentNode, int **arr, Arena *arena) {
   if (children == 0) {
     for (i = 0; i < metadata_count; i++) {
       current_metadata_val = *(*arr)++;
-      aoc_da_append(&currentNode->metadata, current_metadata_val, arena);
+      arrpush(currentNode.metadata, current_metadata_val);
     }
     return currentNode;
   } else {
     for (i = 0; i < children; i++) {
-      aoc_da_append(currentNode, parse_nodes(NULL, arr, arena), arena);
+      arrpush(currentNode.children, parse_node(arr, arena));
     }
   }
 
   for (i = 0; i < metadata_count; i++) {
     current_metadata_val = *(*arr)++;
-    aoc_da_append(&currentNode->metadata, current_metadata_val, arena);
+    arrpush(currentNode.metadata, current_metadata_val);
   }
 
   return currentNode;
 }
 
-int sum_metada(Node *currentNode) {
+int sum_metada(Node currentNode) {
   int sum = 0;
   int val = 0;
   size_t i = 0;
-  Node *cur;
-  if (currentNode->count > 0) {
-    aoc_da_foreach(i, cur, currentNode) { sum += sum_metada(cur); }
+  Node cur;
+  if (arrlen(currentNode.children) > 0) {
+    arrforeach(i, cur, currentNode.children) { sum += sum_metada(cur); }
   }
 
-  aoc_da_foreach(i, val, &currentNode->metadata) { sum += val; }
+  arrforeach(i, val, currentNode.metadata) { sum += val; }
   return sum;
 }
 
-int sum_metada_v2(Node *currentNode) {
+int sum_metada_v2(Node currentNode) {
   int sum = 0;
   int val = 0;
   size_t i = 0;
 
-  if (currentNode->count == 0) {
-    aoc_da_foreach(i, val, &currentNode->metadata) { sum += val; }
+  if (arrlen(currentNode.children) == 0) {
+    arrforeach(i, val, currentNode.metadata) { sum += val; }
   } else {
-    aoc_da_foreach(i, val, &currentNode->metadata) {
+    arrforeach(i, val, currentNode.metadata) {
       val -= 1;
-      if (val < (int)currentNode->count && currentNode->items[val]) {
-        sum += sum_metada_v2(currentNode->items[val]);
+      if (val < (int)arrlen(currentNode.children)) {
+        sum += sum_metada_v2(currentNode.children[val]);
       }
     }
   }
@@ -97,20 +100,18 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file) {
-  Arena arena = arena_create(1024 * 1024 * 4); /* 2MB arena */
-  Numbers arr = {0};
-  Node *root = NULL;
+  Arena arena = arena_create(1024 * 1024 * 40); /* 2MB arena */
+  Numbers arr = NULL;
+  Node root = {0};
   int result = 0;
-
   int value;
+  arrinit(arr, &arena);
+
   while (fscanf(file, "%d", &value) == 1) {
-    aoc_da_append(&arr, value, &arena);
+    arrpush(arr, value);
   }
 
-  root = parse_nodes(NULL, &arr.items, &arena);
-  if (root == NULL) {
-    return -1;
-  }
+  root = parse_node(&arr, &arena);
 
   result = sum_metada(root);
   arena_destroy(&arena);
@@ -121,18 +122,15 @@ static int solve_part1(FILE *file) {
 static int solve_part2(FILE *file) {
   Arena arena = arena_create(1024 * 1024 * 2); /* 4MB arena */
   Numbers arr = {0};
-  Node *root = NULL;
+  Node root;
   int result = 0;
 
   int value;
   while (fscanf(file, "%d", &value) == 1) {
-    aoc_da_append(&arr, value, &arena);
+    arrpush(arr, value);
   }
 
-  root = parse_nodes(NULL, &arr.items, &arena);
-  if (root == NULL) {
-    return -1;
-  }
+  root = parse_node(&arr, &arena);
 
   result = sum_metada_v2(root);
   arena_destroy(&arena);
@@ -161,7 +159,8 @@ int main(int argc, char **argv) {
     filename = argv[1];
   } else {
     /* Default to input.txt in the same directory as this solution */
-    filename = "input.txt";
+    filename =
+        "/Users/alfonso.alvarez/github/ponchoalv/aocc/src/2018/day08/input.txt";
   }
 
   /* Open input file */

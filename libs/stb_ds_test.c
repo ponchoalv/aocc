@@ -1,11 +1,18 @@
 #include <stdio.h>
-#define STB_DS_IMPLEMENTATION
-#include "stb_ds.h"
 
-typedef struct Map {
-  char *key;
-  int value;
-} Map;
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+#define AOC_REALLOC(A, P, N)                                                   \
+  arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
+
+#define PCH_DS_IMPLEMENTATION
+#include "pch_ds.h"
+
+// typedef struct Map {
+//   char *key;
+//   int value;
+// } Map;
 
 typedef struct Point {
   int x;
@@ -16,20 +23,23 @@ typedef char **StringArray;
 typedef Point *Points;
 
 int main(void) {
-  Map *map = NULL;
+  // Map *map = NULL;
   StringArray strarr = NULL;
+  char *poped;
+  Arena arena = arena_create(mega_byte * 1);
   Points ps = NULL;
   Point p = {0};
   int x = 0, y = 0;
+  size_t i = 0;
 
-  int i = 0;
+  arrinit(strarr, &arena);
 
-  printf("hslen, %zu\n", shlen(map));
+  // printf("hslen, %zu\n", shlen(map));
   printf("arrlen, %zu\n", arrlen(strarr));
 
-  arrput(strarr, "one");
-  arrput(strarr, "two");
-  arrput(strarr, "three");
+  arrpush(strarr, "one");
+  arrpush(strarr, "two");
+  arrpush(strarr, "three");
 
   printf("arrlen, %zu\n", arrlen(strarr));
 
@@ -37,29 +47,35 @@ int main(void) {
     for (y = 0; y < 10; y++) {
       p.x = x;
       p.y = y;
-      arrput(ps, p);
+      arrpush(ps, p);
     }
   }
 
   printf("point arrlen, %zu\n", arrlen(ps));
 
   for (i = 0; i < arrlen(ps); i++) {
-    printf("the point at %d is (%d, %d)\n", i, ps[i].x, ps[i].y);
+    printf("the point at %zu is (%d, %d)\n", i, ps[i].x, ps[i].y);
   }
 
   for (i = 0; i < arrlen(strarr); i++) {
     printf("the value is: %s\n", strarr[i]);
   }
 
-  shput(map, "one", 1);
-  shput(map, "two", 1);
-  shput(map, "three", 1);
+  poped = arrpop(strarr);
+  printf("poped value is: %s\n", poped);
 
-  printf("hslen, %zu\n", shlen(map));
+  arrforeach(i, poped, strarr) { printf("the value is: %s\n", strarr[i]); }
 
-  printf("value for one is : %d\n", shget(map, "one"));
+  // shput(map, "one", 1);
+  // shput(map, "two", 1);
+  // shput(map, "three", 1);
 
-  shfree(map);
+  // printf("hslen, %zu\n", shlen(map));
+
+  // printf("value for one is : %d\n", shget(map, "one"));
+
+  // shfree(map);
   arrfree(strarr);
+  arena_destroy(&arena);
   return 0;
 }
