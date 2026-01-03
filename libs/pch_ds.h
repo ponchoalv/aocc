@@ -167,19 +167,19 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed) {
 
   h = PCH_REALLOC(pch_arr_arena(da), da ? PCH_DS_HDR(da) : NULL, total_size);
   assert(h != NULL && "No more ram for you");
-  h = (char *)h + sizeof(pch_ds_hdr);
 
-  if (!da) {
-    PCH_DS_HDR(h)->count = 0;
-    PCH_DS_HDR(h)->arena = NULL; /* Default to heap if not initialized */
+  {
+    pch_ds_hdr *hdr = (pch_ds_hdr *)h;
+    hdr->capacity = cap;
+    if (!da) {
+      hdr->count = 0;
+      hdr->arena =
+          NULL; /* If arena is being setup by the user will be on arrinit */
+    }
+
+    /* 6. Return the pointer to the DATA (skipping the metadata) */
+    return (void *)(hdr + 1);
   }
-
-  PCH_DS_HDR(h)->capacity = cap;
-
-  /* I move it +1 because the 0 is the header metadata
-   * we cast it to void * so the user do get warnings when trying to use it
-   */
-  return h;
 }
 
 #endif /* PCH_IMPLEMENTATION */
