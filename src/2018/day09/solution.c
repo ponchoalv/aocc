@@ -10,8 +10,8 @@
 #define ARENA_IMPLEMENTATION
 #include "../../../libs/arena.h"
 
-#define AOC_REALLOC(A, P, N)                                                   \
-  arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
+#define PCH_REALLOC(A, P, N) arena_realloc(A, P, N, sizeof(void *))
+#define PCH_FREE(A, P) ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
 #include "../../../libs/pch_ds.h"

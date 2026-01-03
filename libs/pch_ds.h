@@ -12,19 +12,30 @@
  arrpush(xs, 1337);
 
   if want to use a custom arena add it to the struct
-  first define PCH_REALLOC:
+  you need to define PCH_REALLOC and PCH_FREE (even though you don't want to
+free within the arena):
 
   for example: (A it will be the arena struct you defined), let's say you have
+
 arena_realloc
+and a free (if you don't care about freeing within the arena you could pass
+((void)0), but should be defined)
 
-  #define PCH_REALLOC(A, P, N) arena_realloc(A, P, N,
-  sizeof(*(P)),__alignof__(*(P)))
-  and then:
+  #define ARENA_IMPLEMENTATION
+  #include "arena.h"
 
-  arrinit(xs, &arena);
-  arrforeach(i, val, xs) {
-    printf("the val at index %zu is %d", i, val);
-}
+  #define PCH_REALLOC(A, P, N) arena_realloc(A, P, N, sizeof(void *))
+  #define PCH_FREE(A, P) ((void)0)
+
+  #define PCH_DS_IMPLEMENTATION
+  #include "pch_ds.h"
+    sizeof(*(P)),__alignof__(*(P)))
+    and then:
+
+    arrinit(xs, &arena);
+    arrforeach(i, val, xs) {
+      printf("the val at index %zu is %d", i, val);
+  }
 */
 
 #ifndef INCLUDE_PCH_DS_H_
@@ -46,19 +57,26 @@ arena_realloc
 #define arrinsat pch_arrinsat
 #define arrdeli pch_arrdeli
 #define arrshift pch_arrshift
+#define arrreplace pch_arrreplace
 #define arrforeach pch_arrforeach
 #define arrcap pch_arr_capacity
+#define arrsetcap pch_arrsetcap
 #define arrlen pch_arr_count
 #endif
 
 /* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
 #ifndef PCH_INIT_CAP
-#define PCH_INIT_CAP 256
+#define PCH_INIT_CAP 1
 #endif
 
-#ifndef PCH_REALLOC
+#if defined(PCH_REALLOC) && !defined(PCH_FREE) ||                              \
+    !defined(PCH_REALLOC) && defined(PCH_FREE)
+#error "You must define both PCH_REALLOC and PCH_FREE, or neither."
+#endif
+#if !defined(PCH_REALLOC) && !defined(PCH_FREE)
 #include <stdlib.h>
 #define PCH_REALLOC(A, P, N) realloc(P, N)
+#define PCH_FREE(A, P) free(P)
 #endif
 
 /* STB like header stuff */
@@ -78,21 +96,18 @@ typedef struct {
 
 /* init dynamic array with arena */
 
-#define pch_arrinit(a, arena_ptr)                                              \
-  do {                                                                         \
-    pch_arrmres(a, PCH_INIT_CAP);                                              \
-    PCH_DS_HDR(a)->arena = (arena_ptr);                                        \
-  } while (0)
+#define pch_arrinit(da, arena_ptr) (pch_arrmres(da, PCH_INIT_CAP, (arena_ptr)))
 
 /* Append an item to a dynamic array */
 #define pch_arrpush(da, item)                                                  \
   do {                                                                         \
-    pch_arrmres((da), pch_arr_count(da) + 1);                                  \
+    pch_arrmres((da), pch_arr_count(da) + 1, pch_arr_arena(da));               \
     (da)[PCH_DS_HDR(da)->count++] = (item);                                    \
   } while (0)
 
 #define pch_arrfree(da)                                                        \
-  ((void)((da) ? free(PCH_DS_HDR(da)) : (void)0), (da) = NULL)
+  ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0),       \
+   (da) = NULL)
 
 /* Append several items to a dynamic array */
 #define pch_arrpushn(da, new_items, new_items_count)                           \
@@ -109,19 +124,19 @@ typedef struct {
 #define pch_arrpop(da)                                                         \
   (da)[(assert(pch_arr_count(da) > 0), --PCH_DS_HDR(da)->count)]
 
-#define pch_arrdelui(da, i)                                                    \
+#define pch_arrdelui(da, idx)                                                  \
   do {                                                                         \
-    size_t j = (i);                                                            \
+    size_t j = (idx);                                                          \
     assert(j < pch_arr_count(da));                                             \
     (da)[j] = (da)[--PCH_DS_HDR(da)->count];                                   \
   } while (0)
 
-#define pch_arrinsn(da, idx, n)                                                \
+#define pch_arrinsn(da, idx, len)                                              \
   (assert((idx) < pch_arr_count(da)),                                          \
-   pch_arrmres((da), pch_arr_count(da) + (n)),                                 \
-   memmove(&(da)[(idx) + (n)], &(da)[(idx)],                                   \
+   pch_arrmres((da), pch_arr_count(da) + (len), pch_arr_arena(da)),            \
+   memmove(&(da)[(idx) + (len)], &(da)[(idx)],                                 \
            sizeof(*(da)) * (pch_arr_count(da) - (idx))),                       \
-   PCH_DS_HDR(da)->count += (n))
+   PCH_DS_HDR(da)->count += (len))
 
 #define pch_arrinsat(da, idx, item)                                            \
   (pch_arrinsn((da), (idx), 1), (da)[(idx)] = (item),                          \
@@ -137,16 +152,25 @@ typedef struct {
 
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
 
-#define pch_arrmres(a, n) ((a) = pch_ds_grow((a), sizeof(*(a)), (n)))
+#define pch_arrmres(da, len, arena_ptr)                                        \
+  ((da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
 
-#define pch_arrforeach(i, it, da)                                              \
-  for ((i) = 0, (it) = *((da) + (i)); (i) < pch_arr_count(da);                 \
-       (i)++, (it) = *((da) + (i)))
+#define pch_arrsetcap(da, cap)                                                 \
+  ((da) = pch_ds_grow((da), sizeof(*(da)), (cap), pch_arr_arena(da)))
+
+#define pch_arrreplace(da, idx, item, old_item)                                \
+  (assert((idx) < pch_arr_count(da)), ((old_item) = (da)[(idx)]),              \
+   (da)[(idx)] = (item), old_item)
+
+#define pch_arrforeach(idx, it, da)                                            \
+  for ((idx) = 0, (it) = *((da) + (idx)); (idx) < pch_arr_count(da);           \
+       (idx)++, (it) = *((da) + (idx)))
 
 #endif /* INCLUDE_PCH_DS_H_ */
 
 #ifdef PCH_DS_IMPLEMENTATION
-void *pch_ds_grow(void *da, size_t item_size, size_t needed) {
+
+void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   size_t cap = pch_arr_capacity(da);
   size_t total_size;
   void *h;
@@ -162,7 +186,7 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed) {
   /* Calculate total size: Header + Data */
   total_size = sizeof(pch_ds_hdr) + (cap * item_size);
 
-  h = PCH_REALLOC(pch_arr_arena(da), da ? PCH_DS_HDR(da) : NULL, total_size);
+  h = PCH_REALLOC(arena_ptr, da ? PCH_DS_HDR(da) : NULL, total_size);
   assert(h != NULL && "No more ram for you");
 
   {
@@ -170,11 +194,10 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed) {
     hdr->capacity = cap;
     if (!da) {
       hdr->count = 0;
-      hdr->arena =
-          NULL; /* If arena is being setup by the user will be on arrinit */
+      hdr->arena = arena_ptr;
     }
 
-    /* 6. Return the pointer to the DATA (skipping the metadata) */
+    /* 6. Return the pointer to the DATA (skipping the header metadata) */
     return (void *)(hdr + 1);
   }
 }

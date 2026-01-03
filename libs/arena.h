@@ -25,12 +25,11 @@ Arena arena_create(long capacity);
 long arena_occupied(const Arena *self);
 static long arena_available(const Arena *self);
 Arena arena_scratch_create(Arena *self, long capacity);
-void *arena_malloc(Arena *self, long count, long size, long align);
+void *arena_malloc(Arena *self, long size, long align);
 void *arena_calloc(Arena *self, long count, long size, long align);
-void *arena_realloc(Arena *self, void *ptr, long count, long size, long align);
+void *arena_realloc(Arena *self, void *ptr, long size, long align);
 void *arena_memcpy(void *dest, const void *src, long size);
-void *arena_memdup(Arena *self, const void *src, long count, long size,
-                   long align);
+void *arena_memdup(Arena *self, const void *src, long size, long align);
 void arena_scratch_destroy(Arena *self, Arena scratch);
 void arena_destroy(Arena *self);
 
@@ -94,21 +93,20 @@ Arena arena_scratch_create(Arena *self, long capacity) {
 /**
  * @brief Allocate uninitialized memory from an arena
  * @param self Pointer to an arena
- * @param count Number of objects
  * @param size Size of a single object in bytes
  * @param align Requested alignment in bytes
  * @return Pointer to the allocated memory
  * @note This function will trigger an assertion failure if the arena runs out
  * of memory
  */
-void *arena_malloc(Arena *self, long count, long size, long align) {
+void *arena_malloc(Arena *self, long size, long align) {
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
-  return malloc(count * size);
+  return malloc(size);
 #endif
   long padding = -(uintptr_t)self->begin & (align - 1);
-  assert(count <= (arena_available(self) - padding) / size);
+  assert(size <= (arena_available(self) - padding));
   self->last = self->begin + padding;
-  self->begin += padding + count * size;
+  self->begin += padding + size;
   return self->last;
 }
 
@@ -121,7 +119,7 @@ void *arena_malloc(Arena *self, long count, long size, long align) {
  * @return Pointer to the allocated memory
  */
 void *arena_calloc(Arena *self, long count, long size, long align) {
-  void *ptr = arena_malloc(self, count, size, align);
+  void *ptr = arena_malloc(self, count * size, align);
   return memset(ptr, 0, count * size);
 }
 
@@ -129,7 +127,6 @@ void *arena_calloc(Arena *self, long count, long size, long align) {
  * @brief Reallocate memory from an arena
  * @param self Pointer to an arena
  * @param ptr Pointer to the previously allocated memory (optional)
- * @param count Number of objects
  * @param size Size of a single object in bytes
  * @param align Requested alignment in bytes
  * @return Pointer to the allocated memory
@@ -137,25 +134,24 @@ void *arena_calloc(Arena *self, long count, long size, long align) {
  * @note If `ptr` is the last allocated object of the arena, the alignment will
  * be unchanged
  */
-void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
+void *arena_realloc(Arena *self, void *ptr, long size, long align) {
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
-  return realloc(ptr, count * size);
+  return realloc(ptr, size);
 #endif
   if (!ptr) {
-    return arena_malloc(self, count, size, align);
+    return arena_malloc(self, size, align);
   }
   if (ptr == self->last) {
     self->begin = self->last;
-    assert(count <= arena_available(self) / size);
-    self->begin += count * size;
+    assert(size <= arena_available(self));
+    self->begin += size;
     return self->last;
   }
   assert(self->data <= ptr && ptr < self->last);
   {
-    void *new_ptr = arena_malloc(self, count, size, align);
-    long total = count * size;
+    void *new_ptr = arena_malloc(self, size, align);
     long max_old_total = (char *)self->last - (char *)ptr;
-    return memcpy(new_ptr, ptr, total < max_old_total ? total : max_old_total);
+    return memcpy(new_ptr, ptr, size < max_old_total ? size : max_old_total);
   }
 }
 
@@ -174,15 +170,13 @@ void *arena_memcpy(void *dest, const void *src, long size) {
  * @brief Duplicate memory within the arena
  * @param self Pointer to an arena
  * @param src Pointer to the source
- * @param count Number of objects
  * @param size Size of a single object in bytes
  * @param align Requested alignment in bytes
  * @return Pointer to the duplicated memory
  */
-void *arena_memdup(Arena *self, const void *src, long count, long size,
-                   long align) {
-  void *ptr = arena_malloc(self, count, size, align);
-  return memcpy(ptr, src, count * size);
+void *arena_memdup(Arena *self, const void *src, long size, long align) {
+  void *ptr = arena_malloc(self, size, align);
+  return memcpy(ptr, src, size);
 }
 
 /**

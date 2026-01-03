@@ -11,10 +11,8 @@
 #define ARENA_IMPLEMENTATION
 #include "../../../libs/arena.h"
 
-#define AOC_REALLOC(A, P, N)                                                   \
-  arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
-
-// #define malloc(A, P, N) arena_malloc(A, N, sizeof(*(P)), __alignof__(*(P)))
+#define PCH_REALLOC(A, P, N) arena_realloc(A, P, N, sizeof(void *))
+#define PCH_FREE(A, P) ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
 #define PCH_INIT_CAP 1
@@ -37,6 +35,7 @@ Node parse_node(int **arr, Arena *arena) {
   currentNode.children = NULL;
 
   arrinit(currentNode.children, arena);
+  arrinit(currentNode.metadata, arena);
 
   children = *(*arr)++;
   metadata_count = *(*arr)++;
@@ -102,7 +101,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 static int solve_part1(FILE *file) {
   Arena arena = arena_create(1024 * 1024 * 40); /* 2MB arena */
   Numbers arr = NULL;
-  Node root = {0};
+  Node root;
   int result = 0;
   int value;
   arrinit(arr, &arena);
@@ -121,11 +120,11 @@ static int solve_part1(FILE *file) {
 /* Part 2 implementation */
 static int solve_part2(FILE *file) {
   Arena arena = arena_create(1024 * 1024 * 2); /* 4MB arena */
-  Numbers arr = {0};
+  Numbers arr = NULL;
   Node root;
   int result = 0;
-
   int value;
+  arrinit(arr, &arena);
   while (fscanf(file, "%d", &value) == 1) {
     arrpush(arr, value);
   }

@@ -3,8 +3,11 @@
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 
-#define AOC_REALLOC(A, P, N)                                                   \
-  arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
+/* if we want to keep some structs in the the (global) heap and other in our
+ * arena the user should decide */
+#define PCH_REALLOC(A, P, N)                                                   \
+  (A) == NULL ? realloc(P, N) : arena_realloc(A, P, N, sizeof(void *))
+#define PCH_FREE(A, P) (A) == NULL ? free(P) : ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
@@ -33,6 +36,8 @@ int main(void) {
   size_t i = 0;
 
   arrinit(strarr, &arena);
+  arrsetcap(strarr, 2048);
+  arrsetcap(ps, 100);
 
   // printf("hslen, %zu\n", shlen(map));
   printf("arrlen, %zu\n", arrlen(strarr));
@@ -61,9 +66,18 @@ int main(void) {
     printf("the point at %zu is (%d, %d)\n", i, ps[i].x, ps[i].y);
   }
 
-  for (i = 0; i < arrlen(strarr); i++) {
-    printf("the value is: %s\n", strarr[i]);
+  arrforeach(i, p, ps) {
+    printf("the point at %zu is (%d, %d)\n", i, p.x, p.y);
   }
+
+  for (i = 0; i < arrlen(strarr); i++) {
+    printf("the value at %zu is: %s\n", i, strarr[i]);
+    if (i == 2) {
+      arrreplace(strarr, i, "pepitoooo", poped);
+    }
+  }
+
+  printf("replaced value at 2 is: %s\n", poped);
 
   poped = arrpop(strarr);
   printf("poped value is: %s\n", poped);
@@ -84,6 +98,7 @@ int main(void) {
   arrforeach(i, poped, strarr) {
     printf("the value at %zu is: %s\n", i, poped);
   }
+
   // shput(map, "one", 1);
   // shput(map, "two", 1);
   // shput(map, "three", 1);
@@ -94,6 +109,7 @@ int main(void) {
 
   // shfree(map);
   arrfree(strarr);
+  arrfree(ps);
   arena_destroy(&arena);
   return 0;
 }
