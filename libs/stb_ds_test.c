@@ -40,6 +40,10 @@ int main(void) {
   arrpush(strarr, "one");
   arrpush(strarr, "two");
   arrpush(strarr, "three");
+  arrpush(strarr, "four");
+  arrpush(strarr, "five");
+  arrpush(strarr, "six");
+  arrpush(strarr, "seven");
 
   printf("arrlen, %zu\n", arrlen(strarr));
 
@@ -64,8 +68,22 @@ int main(void) {
   poped = arrpop(strarr);
   printf("poped value is: %s\n", poped);
 
-  arrforeach(i, poped, strarr) { printf("the value is: %s\n", strarr[i]); }
+  arrforeach(i, poped, strarr) {
+    printf("the value at %zu is: %s\n", i, poped);
+  }
 
+  arrshift(strarr, poped);
+  printf("shifted value is: %s\n", poped);
+  arrforeach(i, poped, strarr) {
+    printf("the value at %zu is: %s\n", i, poped);
+  }
+
+  printf("the value to insert is: %s\n", "pepe");
+  poped = arrinsat(strarr, arrlen(strarr) - 4, "pepe");
+  printf("the value that was in the position we inserted: %s\n", poped);
+  arrforeach(i, poped, strarr) {
+    printf("the value at %zu is: %s\n", i, poped);
+  }
   // shput(map, "one", 1);
   // shput(map, "two", 1);
   // shput(map, "three", 1);

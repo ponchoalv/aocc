@@ -34,6 +34,7 @@ arena_realloc
 #include <string.h>
 
 #ifndef PCH_NO_SHORT_NAMES
+#define arrinit pch_arrinit
 #define arrmres pch_arrmres
 #define arrfree pch_arrfree
 #define arrpush pch_arrpush
@@ -46,8 +47,8 @@ arena_realloc
 #define arrdeli pch_arrdeli
 #define arrshift pch_arrshift
 #define arrforeach pch_arrforeach
+#define arrcap pch_arr_capacity
 #define arrlen pch_arr_count
-#define arrinit pch_arrinit
 #endif
 
 /* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
@@ -116,19 +117,15 @@ typedef struct {
   } while (0)
 
 #define pch_arrinsn(da, idx, n)                                                \
-  do {                                                                         \
-    assert((idx) < pch_arr_count(da));                                         \
-    pch_arrmres((da), pch_arr_count(da) + (n));                                \
-    memmove(&(da)[(idx) + (n)], &(da)[(idx)],                                  \
-            sizeof(*(da)) * (pch_arr_count(da) - (idx)));                      \
-    PCH_DS_HDR(da)->count += (n);                                              \
-  } while (0)
+  (assert((idx) < pch_arr_count(da)),                                          \
+   pch_arrmres((da), pch_arr_count(da) + (n)),                                 \
+   memmove(&(da)[(idx) + (n)], &(da)[(idx)],                                   \
+           sizeof(*(da)) * (pch_arr_count(da) - (idx))),                       \
+   PCH_DS_HDR(da)->count += (n))
 
 #define pch_arrinsat(da, idx, item)                                            \
-  do {                                                                         \
-    pch_arrinsn((da), (idx), 1);                                               \
-    (da)[(idx)] = (item);                                                      \
-  } while (0)
+  (pch_arrinsn((da), (idx), 1), (da)[(idx)] = (item),                          \
+   ((idx) + 1 == pch_arr_count(da) ? (da)[(idx)] : (da)[(idx + 1)]))
 
 #define pch_arrdeli(da, idx, item)                                             \
   do {                                                                         \
