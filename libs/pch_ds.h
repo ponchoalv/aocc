@@ -299,8 +299,7 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
 
   total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
   new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
-  if (!new_raw)
-    return NULL;
+  assert(new_raw != NULL && "No more ram for you");
 
   new_hdr = (pch_ds_hdr *)new_raw;
   new_hdr->arena = arena_ptr;

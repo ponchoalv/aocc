@@ -77,14 +77,18 @@ int main(void) {
 
   printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
   printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-  renq(ring, 1);
-  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-  renq(ring, 2);
-  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-  renq(ring, 3);
-  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-  renq(ring, 4);
-  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  val = renq(ring, 1);
+  printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val,
+         rlen(ring));
+  val = renq(ring, 2);
+  printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+         rlen(ring));
+  val = renq(ring, 3);
+  printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+         rlen(ring));
+  val = renq(ring, 4);
+  printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+         rlen(ring));
   printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
   printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
   printf("rhead is %zu\n", rhead(ring));
