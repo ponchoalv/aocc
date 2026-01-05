@@ -71,7 +71,7 @@ int main(void) {
   size_t i = 0;
 
   arrinit(strarr, &arena);
-  rinit(ring, &arena);
+  rinit(ring, NULL);
   arrsetcap(strarr, 2048);
   arrsetcap(ps, 100);
 
