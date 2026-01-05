@@ -14,7 +14,7 @@
 #define PCH_REALLOC(A, P, N) (realloc(A, P, N))
 #define PCH_FREE(A, P) ((void)0)
 
-#define PCH_RING_INIT_CAP 16
+// #define PCH_RING_INIT_CAP 16
 #define PCH_DS_IMPLEMENTATION
 #include "../../../libs/pch_ds.h"
 
@@ -150,7 +150,7 @@ size_t aoc_contracted_find_pos_index(const AOC_Contracted_Graph *graph,
 static size_t aoc_contracted_distance(const AOC_Grid *grid, AOC_Vec2 start,
                                       AOC_Vec2 end,
                                       const AOC_Contracted_Graph *graph,
-                                      int *visited, AOC_Vec2 *queue,
+                                      int *visited, AOC_Vec2 **queue,
                                       size_t *distances) {
   size_t i, j;
   if (!grid || !graph || !visited || !queue || !distances)
@@ -162,12 +162,12 @@ static size_t aoc_contracted_distance(const AOC_Grid *grid, AOC_Vec2 start,
   }
 
   /* Initialize */
-  renq(queue, start);
+  renq(*queue, start);
   visited[start.r * grid->c + start.c] = 1;
   distances[start.r * grid->c + start.c] = 0;
 
-  while (!rempty(queue)) {
-    AOC_Vec2 current = rdeq(queue);
+  while (!rempty(*queue)) {
+    AOC_Vec2 current = rdeq(*queue);
     // printf("value current: (%d,%d)\n", current.c, current.r);
     if (current.r == end.r && current.c == end.c) {
       return distances[current.r * grid->c + current.c];
@@ -200,7 +200,7 @@ static size_t aoc_contracted_distance(const AOC_Grid *grid, AOC_Vec2 start,
                 distances[current.r * grid->c + current.c] + 1;
             pos.r = r;
             pos.c = c;
-            renq(queue, pos);
+            renq(*queue, pos);
           }
         }
       }
@@ -343,7 +343,7 @@ AOC_Contracted_Graph aoc_contracted_build_from_grid(const AOC_Grid *grid,
       if (i != j) {
         size_t distance = aoc_contracted_distance(
             grid, graph.nodes[i].pos, graph.nodes[j].pos, &graph,
-            shared_visited, shared_queue, shared_distances);
+            shared_visited, &shared_queue, shared_distances);
         if (distance > 0) {
           graph.nodes[i].neighbors[graph.nodes[i].neighbor_count] = j;
           graph.nodes[i].distances[graph.nodes[i].neighbor_count] = distance;

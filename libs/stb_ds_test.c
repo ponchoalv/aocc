@@ -197,6 +197,8 @@ int main(void) {
            rlen(ring));
   }
 
+  rclear(ring);
+
   for (i = 6000; i < 6512; i++) {
     val = renq(ring, i);
     printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
