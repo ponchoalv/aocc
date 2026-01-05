@@ -311,15 +311,12 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
 
   if (count > 0) {
-    /* How many items from head to the physical end of the old array? */
     first_part_count = old_cap - head;
 
     if (first_part_count >= count) {
-      /* Case 1: Data is already contiguous in the old block */
       memcpy(new_ptr, (char *)ptr + (head * item_size), count * item_size);
     } else {
-      /* Case 2: Data is wrapped around the end */
-      /* Copy head to end of old physical block */
+      /* Data is wrapped around the end */
       memcpy(new_ptr, (char *)ptr + (head * item_size),
              first_part_count * item_size);
 
@@ -330,8 +327,7 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   }
 
   new_hdr->meta.ring.head = 0;
-  new_hdr->meta.ring.tail =
-      count ? count - 1 : count; /* Tail is now at the end of the data */
+  new_hdr->meta.ring.tail = count ? count - 1 : count;
 
   return new_ptr;
 }

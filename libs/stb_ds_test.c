@@ -111,9 +111,31 @@ int main(void) {
   printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
   printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
   printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
-  rsetcap(ring, 128);
+  // rsetcap(ring, 128);
   printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
   printf("rhead is %zu\n", rhead(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  // val = rdeq(ring);
+  // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+  //        rlen(ring));
+  // val = rdeq(ring);
+  // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+  //        rlen(ring));
+  renq(ring, 8);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 9);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 5);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 6);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 7);
+
   val = rdeq(ring);
   printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
          rlen(ring));
