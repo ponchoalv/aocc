@@ -14,6 +14,7 @@
 #define PCH_REALLOC(A, P, N) (realloc(A, P, N))
 #define PCH_FREE(A, P) ((void)0)
 
+#define PCH_RING_INIT_CAP 16
 #define PCH_DS_IMPLEMENTATION
 #include "../../../libs/pch_ds.h"
 
@@ -269,7 +270,7 @@ AOC_Contracted_Graph aoc_contracted_build_from_grid(const AOC_Grid *grid,
       malloc(arena, shared_distances, grid->r * grid->c * sizeof(size_t));
 
   rinit(shared_queue, arena);
-  rsetcap(shared_queue, 16);
+  // rsetcap(shared_queue, 16);
 
   if (!shared_visited || !shared_queue || !shared_distances) {
     printf("Error: Failed to allocate shared BFS arrays\n");

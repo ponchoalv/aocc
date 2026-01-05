@@ -278,6 +278,7 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   pch_ds_hdr *new_hdr;
   void *new_raw;
   void *new_ptr;
+  pch_ds_hdr *old_ptr;
   size_t old_cap;
   size_t new_cap;
   size_t count;
@@ -288,15 +289,15 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   count = ptr != NULL ? pch_arr_count(ptr) : 0;
   head = ptr != NULL ? pch_ring_head(ptr) : 0;
   old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
+  old_ptr = ptr != NULL ? PCH_DS_HDR(ptr) : NULL;
 
   if (needed <= old_cap)
     return ptr;
 
   // printf("growing queue to %zu\n", needed);
   new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
-  while (new_cap < needed) {
-    new_cap *= 2;
-  }
+  while (new_cap < needed)
+    new_cap <<= 1;
 
   total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
   new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
@@ -328,6 +329,9 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
 
   new_hdr->meta.ring.head = 0;
   new_hdr->meta.ring.tail = count;
+
+  if (old_ptr)
+    PCH_FREE(arena_ptr, old_ptr);
 
   return new_ptr;
 }

@@ -71,7 +71,7 @@ int main(void) {
   size_t i = 0;
 
   arrinit(strarr, &arena);
-  rinit(ring, &arena);
+  // rinit(ring, &arena);
   arrsetcap(strarr, 2048);
   arrsetcap(ps, 100);
 
@@ -161,6 +161,9 @@ int main(void) {
   val = rdeq(ring);
   printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
          rlen(ring));
+
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+
   val = renq(ring, 1);
   printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val,
          rlen(ring));
@@ -180,7 +183,9 @@ int main(void) {
   val = rdeq(ring);
   printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
          rlen(ring));
-  for (i = 0; i < 256; i++) {
+
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+  for (i = 0; i < 512; i++) {
     val = renq(ring, i);
     printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
            rlen(ring));
@@ -188,7 +193,19 @@ int main(void) {
 
   for (i = 0; i < 256; i++) {
     val = rdeq(ring);
+    printf("head is %zu and with value %d len is %zu\n", rhead(ring), val,
+           rlen(ring));
+  }
+
+  for (i = 6000; i < 6512; i++) {
+    val = renq(ring, i);
     printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+           rlen(ring));
+  }
+
+  for (i = 0; !rempty(ring); i++) {
+    val = rdeq(ring);
+    printf("head is %zu and with value %d len is %zu\n", rhead(ring), val,
            rlen(ring));
   }
 
