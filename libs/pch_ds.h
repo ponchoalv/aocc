@@ -72,6 +72,8 @@ and a free (if you don't care about freeing within the arena you could pass
 #define rhead pch_ring_head
 #define rtail pch_ring_tail
 #define rlen pch_arr_count
+#define rsetcap pch_rsetcap
+#define rfull pch_rfull
 #endif
 
 /* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
@@ -224,6 +226,8 @@ typedef struct {
 #define pch_rinit(da, arena_ptr)                                               \
   (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
 
+#define pch_rsetcap(da, cap) (pch_rmres((da), (cap), (pch_arr_arena(da))))
+
 #define pch_rempty(da) (pch_arr_count(da) == 0)
 
 #define pch_renq(da, item)                                                     \
@@ -233,6 +237,8 @@ typedef struct {
 #define pch_rdeq(da)                                                           \
   (assert((!pch_rempty(da))), (PCH_DS_HDR(da)->count--),                       \
    ((da)[(pch_update_ring_head(da))]))
+
+#define pch_rfull(da) (pch_arr_count(da) == pch_arr_capacity(da))
 
 #endif /* INCLUDE_PCH_DS_H_ */
 
