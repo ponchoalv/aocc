@@ -45,6 +45,7 @@ and a free (if you don't care about freeing within the arena you could pass
 #include <string.h>
 
 #ifndef PCH_NO_SHORT_NAMES
+/* Dynamic arrays */
 #define arrinit pch_arrinit
 #define arrmres pch_arrmres
 #define arrfree pch_arrfree
@@ -62,11 +63,25 @@ and a free (if you don't care about freeing within the arena you could pass
 #define arrcap pch_arr_capacity
 #define arrsetcap pch_arrsetcap
 #define arrlen pch_arr_count
+
+/* Ring Buffer */
+#define rinit pch_rinit
+#define rempty pch_rempty
+#define renq pch_renq
+#define rdeq pch_rdeq
+#define rhead pch_ring_head
+#define rtail pch_ring_tail
+#define rlen pch_arr_count
 #endif
 
 /* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
 #ifndef PCH_INIT_CAP
 #define PCH_INIT_CAP 1
+#endif
+
+/* Must always be a power of 2, me do &MASK instead of modulo for performance */
+#ifndef PCH_RING_INIT_CAP
+#define PCH_RING_INIT_CAP 1
 #endif
 
 #if defined(PCH_REALLOC) && !defined(PCH_FREE) ||                              \
@@ -81,21 +96,41 @@ and a free (if you don't care about freeing within the arena you could pass
 
 /* STB like header stuff */
 
+typedef enum { PCH_TYPE_VECTOR = 0, PCH_TYPE_RING, PCH_TYPE_MAP } pch_ds_type;
+
 typedef struct {
   void *arena;
   size_t count;
   size_t capacity;
+  pch_ds_type type;
+  /* We use a union here to store extra metadata without an indirection */
+  union {
+    struct {
+      size_t head;
+      size_t tail;
+    } ring;
+    struct {
+      size_t entries_offset;
+      size_t load_factor;
+    } map;
+  } meta;
 } pch_ds_hdr;
 
 #define PCH_DS_HDR(ptr) ((pch_ds_hdr *)(ptr) - 1)
+#define PCH_DS_TYPE(ptr) ((ptr) ? PCH_DS_HDR(ptr)->type : PCH_TYPE_VECTOR)
+#define PCH_DS_META_RING(ptr)                                                  \
+  (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_RING), (PCH_DS_HDR(ptr)->meta.ring))
+#define PCH_DS_META_MAP(ptr)                                                   \
+  (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_MAP), (PCH_DS_HDR(ptr)->meta.map))
+
 #define pch_arr_count(a) ((a) ? PCH_DS_HDR(a)->count : 0)
-#define pch_arr_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : 0)
+#define pch_arr_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : PCH_INIT_CAP)
+#define pch_ring_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : PCH_RING_INIT_CAP)
 #define pch_arr_arena(a) ((a) ? PCH_DS_HDR(a)->arena : NULL)
 
 /* end of STB like header stuff */
 
 /* init dynamic array with arena */
-
 #define pch_arrinit(da, arena_ptr) (pch_arrmres(da, PCH_INIT_CAP, (arena_ptr)))
 
 /* Append an item to a dynamic array */
@@ -153,7 +188,8 @@ typedef struct {
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
 
 #define pch_arrmres(da, len, arena_ptr)                                        \
-  ((da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
+  (assert(PCH_DS_TYPE(da) == PCH_TYPE_VECTOR),                                 \
+   (da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
 
 #define pch_arrsetcap(da, cap)                                                 \
   ((da) = pch_ds_grow((da), sizeof(*(da)), (cap), pch_arr_arena(da)))
@@ -166,10 +202,41 @@ typedef struct {
   for ((idx) = 0, (it) = *((da) + (idx)); (idx) < pch_arr_count(da);           \
        (idx)++, (it) = *((da) + (idx)))
 
+/* Ring Buffers
+  #define rinit pch_rinit
+  #define rempty pch_rempty
+  #define rfull pch_rfull
+  #define renqueue pch_renqueue
+  #define rdequeue pch_dequeue
+
+  #define PCH_RING_BUFFER_SIZE 256
+  #define PCH_RING_BUFFER_MASK (PCH_RING_BUFFER_SIZE - 1)
+*/
+
+#define pch_ring_head(a) ((a) ? PCH_DS_META_RING(a).head : 0)
+#define pch_ring_tail(a) ((a) ? PCH_DS_META_RING(a).tail : 0)
+#define pch_ring_mask(a) (pch_arr_capacity(a) - 1)
+
+#define pch_rmres(da, len, arena_ptr)                                          \
+  (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_RING : 1),                        \
+   (da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr)))
+
+#define pch_rinit(da, arena_ptr)                                               \
+  (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
+
+#define pch_rempty(da) (pch_arr_count(da) == 0)
+
+#define pch_renq(da, item)                                                     \
+  (pch_rmres((da), pch_arr_count(da) + 1, pch_arr_arena(da)),                  \
+   (PCH_DS_HDR(da)->count++), ((da)[pch_update_ring_tail(da)] = (item)))
+
+#define pch_rdeq(da)                                                           \
+  (assert((!pch_rempty(da))), (PCH_DS_HDR(da)->count--),                       \
+   ((da)[(pch_update_ring_head(da))]))
+
 #endif /* INCLUDE_PCH_DS_H_ */
 
 #ifdef PCH_DS_IMPLEMENTATION
-
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   size_t cap = pch_arr_capacity(da);
   size_t total_size;
@@ -178,10 +245,8 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   if (needed <= cap)
     return da;
 
-  /* Calculate new capacity */
-  cap = cap == 0 ? PCH_INIT_CAP : cap;
   while (cap < needed)
-    cap *= 2;
+    cap <<= 1;
 
   /* Calculate total size: Header + Data */
   total_size = sizeof(pch_ds_hdr) + (cap * item_size);
@@ -195,11 +260,87 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
     if (!da) {
       hdr->count = 0;
       hdr->arena = arena_ptr;
+      hdr->type = PCH_TYPE_VECTOR;
     }
 
-    /* 6. Return the pointer to the DATA (skipping the header metadata) */
     return (void *)(hdr + 1);
   }
+}
+
+void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
+                    void *arena_ptr) {
+  pch_ds_hdr *new_hdr;
+  void *new_raw;
+  void *new_ptr;
+  size_t old_cap;
+  size_t new_cap;
+  size_t count;
+  size_t head;
+  size_t first_part_count;
+  size_t total_bytes;
+
+  count = ptr != NULL ? pch_arr_count(ptr) : 0;
+  head = ptr != NULL ? pch_ring_head(ptr) : 0;
+  old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
+
+  if (needed <= old_cap)
+    return ptr;
+
+  new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
+  while (new_cap < needed) {
+    new_cap <<= 1;
+  }
+
+  total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
+  new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
+  if (!new_raw)
+    return NULL;
+
+  new_hdr = (pch_ds_hdr *)new_raw;
+  new_hdr->arena = arena_ptr;
+  new_hdr->capacity = new_cap;
+  new_hdr->count = count;
+  new_hdr->type = PCH_TYPE_RING;
+
+  new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
+
+  if (count > 0) {
+    /* How many items from head to the physical end of the old array? */
+    first_part_count = old_cap - head;
+
+    if (first_part_count >= count) {
+      /* Case 1: Data is already contiguous in the old block */
+      memcpy(new_ptr, (char *)ptr + (head * item_size), count * item_size);
+    } else {
+      /* Case 2: Data is wrapped around the end */
+      /* Copy head to end of old physical block */
+      memcpy(new_ptr, (char *)ptr + (head * item_size),
+             first_part_count * item_size);
+
+      /* Copy from physical start of old block to the tail */
+      memcpy((char *)new_ptr + (first_part_count * item_size), ptr,
+             (count - first_part_count) * item_size);
+    }
+  }
+
+  new_hdr->meta.ring.head = 0;
+  new_hdr->meta.ring.tail =
+      count ? count - 1 : count; /* Tail is now at the end of the data */
+
+  return new_ptr;
+}
+
+size_t pch_update_ring_head(void *ptr) {
+  size_t old_head = PCH_DS_HDR(ptr)->meta.ring.head;
+  PCH_DS_HDR(ptr)->meta.ring.head =
+      (pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr));
+  return old_head;
+}
+
+size_t pch_update_ring_tail(void *ptr) {
+  size_t incremented = (pch_ring_tail(ptr) + 1) & pch_ring_mask(ptr);
+  PCH_DS_HDR(ptr)->meta.ring.tail = incremented;
+  return incremented;
 }
 
 #endif /* PCH_IMPLEMENTATION */

@@ -12,10 +12,42 @@
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 
-// typedef struct Map {
-//   char *key;
-//   int value;
-// } Map;
+/*
+typedef struct {
+    int data[MAX_SIZE];
+    int head;
+    int tail;
+} ring_buffer_t;
+
+int is_empty(ring_buffer_t *q) {
+    return q->head == q->tail;
+}
+
+int is_full(ring_buffer_t *q) {
+    return ((q->tail + 1) & MASK) == q->head;
+}
+
+void enqueue(ring_buffer_t *q, int value) {
+    if (!is_full(q)) {
+        q->data[q->tail] = value;
+        q->tail = (q->tail + 1) & MASK;
+    }
+}
+
+int dequeue(ring_buffer_t *q) {
+    if (!is_empty(q)) {
+        int value = q->data[q->head];
+        q->head = (q->head + 1) & MASK;
+        return value;
+    }
+    return -1;
+}
+*/
+
+/*typedef struct Map {
+  char *key;
+  int value;
+} Map;*/
 
 typedef struct Point {
   int x;
@@ -24,6 +56,7 @@ typedef struct Point {
 
 typedef char **StringArray;
 typedef Point *Points;
+typedef int *Numbers;
 
 int main(void) {
   // Map *map = NULL;
@@ -31,14 +64,67 @@ int main(void) {
   char *poped;
   Arena arena = arena_create(mega_byte * 1);
   Points ps = NULL;
+  Numbers ring = NULL;
   Point p = {0};
   int x = 0, y = 0;
+  int val;
   size_t i = 0;
 
   arrinit(strarr, &arena);
+  rinit(ring, &arena);
   arrsetcap(strarr, 2048);
   arrsetcap(ps, 100);
 
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 1);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 2);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 3);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 4);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+  printf("rhead is %zu\n", rhead(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+  renq(ring, 1);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 2);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 3);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  renq(ring, 4);
+  printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+  printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+  printf("rhead is %zu\n", rhead(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  // val = rdeq(ring);
+  // printf("rhead is %zu and val is %d\n", rhead(ring), val);
+  // printf("the tail is %d, and the head is %d\n", rhead(ring), rtail(ring));
   // printf("hslen, %zu\n", shlen(map));
   printf("arrlen, %zu\n", arrlen(strarr));
 
