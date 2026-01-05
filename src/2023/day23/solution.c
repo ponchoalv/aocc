@@ -167,7 +167,7 @@ static size_t aoc_contracted_distance(const AOC_Grid *grid, AOC_Vec2 start,
 
   while (!rempty(queue)) {
     AOC_Vec2 current = rdeq(queue);
-
+    // printf("value current: (%d,%d)\n", current.c, current.r);
     if (current.r == end.r && current.c == end.c) {
       return distances[current.r * grid->c + current.c];
     }
@@ -269,7 +269,7 @@ AOC_Contracted_Graph aoc_contracted_build_from_grid(const AOC_Grid *grid,
       malloc(arena, shared_distances, grid->r * grid->c * sizeof(size_t));
 
   rinit(shared_queue, arena);
-  rsetcap(shared_queue, grid->r * grid->c);
+  rsetcap(shared_queue, 16);
 
   if (!shared_visited || !shared_queue || !shared_distances) {
     printf("Error: Failed to allocate shared BFS arrays\n");

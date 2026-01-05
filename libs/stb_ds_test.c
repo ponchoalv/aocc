@@ -71,7 +71,7 @@ int main(void) {
   size_t i = 0;
 
   arrinit(strarr, &arena);
-  rinit(ring, NULL);
+  rinit(ring, &arena);
   arrsetcap(strarr, 2048);
   arrsetcap(ps, 100);
 
@@ -152,6 +152,46 @@ int main(void) {
   val = rdeq(ring);
   printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
          rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = renq(ring, 1);
+  printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val,
+         rlen(ring));
+  val = renq(ring, 2);
+  printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+         rlen(ring));
+  val = renq(ring, 3);
+  printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+         rlen(ring));
+
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  val = rdeq(ring);
+  printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+         rlen(ring));
+  for (i = 0; i < 256; i++) {
+    val = renq(ring, i);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+           rlen(ring));
+  }
+
+  for (i = 0; i < 256; i++) {
+    val = rdeq(ring);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+           rlen(ring));
+  }
+
   // val = rdeq(ring);
   // printf("rhead is %zu and val is %d\n", rhead(ring), val);
   // printf("the tail is %d, and the head is %d\n", rhead(ring), rtail(ring));

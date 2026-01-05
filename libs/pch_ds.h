@@ -292,9 +292,10 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   if (needed <= old_cap)
     return ptr;
 
+  // printf("growing queue to %zu\n", needed);
   new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
   while (new_cap < needed) {
-    new_cap <<= 1;
+    new_cap *= 2;
   }
 
   total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
@@ -326,7 +327,7 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   }
 
   new_hdr->meta.ring.head = 0;
-  new_hdr->meta.ring.tail = count ? count - 1 : count;
+  new_hdr->meta.ring.tail = count;
 
   return new_ptr;
 }
@@ -334,14 +335,14 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
 size_t pch_update_ring_head(void *ptr) {
   size_t old_head = PCH_DS_HDR(ptr)->meta.ring.head;
   PCH_DS_HDR(ptr)->meta.ring.head =
-      (pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr));
+      ((pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr)));
   return old_head;
 }
 
 size_t pch_update_ring_tail(void *ptr) {
-  size_t incremented = (pch_ring_tail(ptr) + 1) & pch_ring_mask(ptr);
-  PCH_DS_HDR(ptr)->meta.ring.tail = incremented;
-  return incremented;
+  size_t old_tail = pch_ring_tail(ptr);
+  PCH_DS_HDR(ptr)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(ptr));
+  return old_tail;
 }
 
 #endif /* PCH_IMPLEMENTATION */
