@@ -12,9 +12,9 @@
 
 #ifndef BOOL_H_
 #define BOOL_H_
-  #define aoc_bool int
-  #define aoc_false 0
-  #define aoc_true 1
+#define aoc_bool int
+#define aoc_false 0
+#define aoc_true 1
 #endif
 
 typedef struct {
@@ -93,11 +93,12 @@ int aoc_parse_grid_from_input(AOC_Grid *grid, const char *input, Arena *arena);
 aoc_bool aoc_grid_append(AOC_Grid *grid, const char elem, Arena *arena);
 char aoc_grid_set(AOC_Grid *grid, int r, int c, char chr);
 void aoc_grid_destroy(AOC_Grid *grid);
-aoc_bool aoc_grid_get_at(const AOC_Grid *grid, const int r, const int c, char *out);
+aoc_bool aoc_grid_get_at(const AOC_Grid *grid, const int r, const int c,
+                         char *out);
 void aoc_grid_print(const AOC_Grid *grid);
 aoc_bool aoc_grid_find(const AOC_Grid *grid, char chr, AOC_Vec2 *out);
 aoc_bool aoc_grid_find_at_row(const AOC_Grid *grid, int r, const char chr,
-                          AOC_Vec2 *out);
+                              AOC_Vec2 *out);
 
 /* String utility functions */
 char **aoc_split_values(const char *values_str, long *count, Arena *arena);
@@ -111,12 +112,12 @@ aoc_bool aoc_queue_is_empty(const AOC_Queue *queue);
 void aoc_queue_push(AOC_Queue *queue, AOC_QueueNode *node);
 
 /* memory management */
-static const long mega_byte = 1 << 20;
+
 /* C89 compatible macros - use default alignment for portability */
-#define malloc(A, P, N) arena_malloc(A, N, sizeof(*(P)), __alignof__(*(P)))
-#define calloc_a(A, P, N) arena_calloc(A, N, sizeof(*(P)), __alignof__(*(P))) 
-#define realloc(A, P, N) arena_realloc(A, P, N, sizeof(*(P)), __alignof__(*(P)))
-#define memdup(A, P, N) arena_memdup(A, P, N, sizeof(*(P)), __alignof__(*(P)))
+#define malloc(A, P, N) arena_malloc(A, N, sizeof(void *))
+#define calloc_a(A, P, N) arena_calloc(A, N, sizeof(*(P)), sizeof(void *))
+#define realloc(A, P, N) arena_realloc(A, P, N, sizeof(void *))
+#define memdup(A, P, N) arena_memdup(A, P, N, sizeof(void *))
 #define strdup(A, S) memdup(A, S, strlen(S) + 1)
 #define strapp(A, S1, S2)                                                      \
   strcat(realloc(A, S1, strlen(S1) + strlen(S2) + 1), S2)
@@ -390,11 +391,12 @@ char **aoc_split_values(const char *values_str, long *count, Arena *arena) {
       if (value_idx >= max_values) {
         max_values *= 2;
         values =
-            arena_malloc(arena, max_values, sizeof(char *), sizeof(void *));
+            arena_malloc(arena, max_values * sizeof(char *), sizeof(void *));
       }
 
       /* Copy value to arena-allocated buffer */
-      value_buffer = arena_malloc(arena, value_len + 1, sizeof(char), 1);
+      value_buffer =
+          arena_malloc(arena, value_len + 1 * sizeof(char), sizeof(void *));
       memcpy(value_buffer, values_str + value_start, value_len);
       value_buffer[value_len] = '\0';
 
