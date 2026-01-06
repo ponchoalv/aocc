@@ -19,10 +19,17 @@
 /* Problem-specific data structures */
 typedef long int *Marbles;
 
+typedef struct Marble {
+  struct Marble *next;
+  struct Marble *previous;
+  long int value;
+} MarbleList;
+
 /* Function prototypes */
-static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+int solve_part1(FILE *file);
+size_t solve_part2(FILE *file);
+static void print_solution(int part1_result, size_t part2_result,
+                           double time_ms);
 
 void print_marbles(Marbles marbles, size_t lmi, int player) {
   size_t i;
@@ -39,122 +46,152 @@ void print_marbles(Marbles marbles, size_t lmi, int player) {
 }
 
 /* Part 1 implementation */
-static int solve_part1(FILE *file) {
-  Arena arena = arena_create(mega_byte * 1); /* 1MB arena */
-  Marbles marbles = NULL;
+int solve_part1(FILE *file) {
+  Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
+  MarbleList *marbles = NULL;
+  MarbleList *marble = NULL;
+
   size_t players;
-  size_t last_marble_worth;
-  size_t i;
-  int value;
+  int last_marble_worth;
+  size_t i, j;
+
   int max_score = 0;
-  size_t last_marble_score = 0;
-  int last_marble_idx = 0;
+  int last_marble_score = 0;
   int *players_arr = NULL;
-  arrinit(marbles, &arena);
 
-  fscanf(file, "%zu players; last marble is worth %zu points", &players,
+  fscanf(file, "%zu players; last marble is worth %d points", &players,
          &last_marble_worth);
-  printf("players: %zu, last marble is worth %zu\n", players,
-         last_marble_worth);
+  printf("players: %zu, last marble is worth %d\n", players, last_marble_worth);
 
-  // players = 9;
-  // last_marble_worth = 25;
+  marbles = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+  marbles->next = marbles;
+  marbles->previous = marbles;
+  marbles->value = last_marble_score;
 
-  arrpush(marbles, last_marble_score);
-
-  players_arr = arena_calloc(&arena, players, sizeof(long int), sizeof(void *));
-  for (i = 0; last_marble_score < last_marble_worth; i++) {
+  players_arr = arena_calloc(&arena, players, sizeof(int), sizeof(void *));
+  for (i = 0; last_marble_score <= last_marble_worth; i++) {
     if (last_marble_score == 0) {
-      last_marble_idx++;
       last_marble_score++;
-      arrpush(marbles, last_marble_score);
+      marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+      marbles->next = marble;
+      marbles->previous = marble;
+      marble->value = last_marble_score;
+      marble->next = marbles;
+      marble->previous = marbles;
+      marbles = marble;
     } else if ((last_marble_score + 1) % 23 == 0) {
-      last_marble_idx -= 7;
-      last_marble_idx = last_marble_idx < 0 ? arrlen(marbles) + last_marble_idx
-                                            : last_marble_idx;
+      for (j = 0; j < 7; j++) {
+        marbles = marbles->previous;
+      }
+
       players_arr[i % players] += last_marble_score + 1;
-      arrdeli(marbles, (size_t)last_marble_idx, value);
-      players_arr[i % players] += value;
+      players_arr[i % players] += marbles->value;
+      marble = marbles;
+
+      marbles = marbles->next;
+
+      marbles->previous = marbles->previous->previous;
+      marbles->previous->next = marbles;
+
       if (players_arr[i % players] > max_score) {
         max_score = players_arr[i % players];
       }
       last_marble_score += 1;
-    } else if ((size_t)last_marble_idx + 2 == arrlen(marbles)) {
-      last_marble_score++;
-      arrpush(marbles, last_marble_score);
-      last_marble_idx = arrlen(marbles) - 1;
     } else {
-      last_marble_idx = (last_marble_idx + 2) % arrlen(marbles);
       last_marble_score++;
-      arrinsat(marbles, (size_t)last_marble_idx, last_marble_score);
+      marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+      marbles = marbles->next;
+
+      marble->previous = marbles;
+      marble->next = marbles->next;
+      marble->value = last_marble_score;
+      marbles->next->previous = marble;
+      marbles->next = marble;
+      marbles = marble;
     }
-    // print_marbles(marbles, (size_t)last_marble_idx, i % players);
   }
 
-  arrfree(marbles);
   arena_destroy(&arena);
   return max_score;
 }
 
 /* Part 2 implementation */
-static int solve_part2(FILE *file) {
-  Arena arena = arena_create(mega_byte * 1); /* 1MB arena */
-  Marbles marbles = NULL;
+size_t solve_part2(FILE *file) {
+  Arena arena = arena_create(mega_byte * 256); /* 256MB arena */
+  MarbleList *marbles = NULL;
+  MarbleList *marble = NULL;
+
   size_t players;
   size_t last_marble_worth;
-  size_t i;
-  int value;
-  int max_score = 0;
+  size_t i, j;
+
+  size_t max_score = 0;
   size_t last_marble_score = 0;
-  int last_marble_idx = 0;
-  int *players_arr = NULL;
-  arrinit(marbles, &arena);
+  size_t *players_arr = NULL;
 
   fscanf(file, "%zu players; last marble is worth %zu points", &players,
          &last_marble_worth);
   printf("players: %zu, last marble is worth %zu\n", players,
          last_marble_worth);
 
-  arrpush(marbles, last_marble_score);
-  players_arr = arena_calloc(&arena, players, sizeof(long int), sizeof(void *));
-  for (i = 0; last_marble_score < last_marble_worth; i++) {
+  last_marble_worth = last_marble_worth * 100;
+  marbles = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+  marbles->next = marbles;
+  marbles->previous = marbles;
+  marbles->value = last_marble_score;
+
+  players_arr = arena_calloc(&arena, players, sizeof(size_t), sizeof(void *));
+  for (i = 0; last_marble_score <= last_marble_worth; i++) {
     if (last_marble_score == 0) {
-      last_marble_idx++;
       last_marble_score++;
-      arrpush(marbles, last_marble_score);
+      marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+      marbles->next = marble;
+      marbles->previous = marble;
+      marble->value = last_marble_score;
+      marble->next = marbles;
+      marble->previous = marbles;
+      marbles = marble;
     } else if ((last_marble_score + 1) % 23 == 0) {
-      last_marble_idx -= 7;
-      last_marble_idx = last_marble_idx < 0 ? arrlen(marbles) + last_marble_idx
-                                            : last_marble_idx;
+      for (j = 0; j < 7; j++) {
+        marbles = marbles->previous;
+      }
+
       players_arr[i % players] += last_marble_score + 1;
-      arrdeli(marbles, (size_t)last_marble_idx, value);
-      players_arr[i % players] += value;
+      players_arr[i % players] += marbles->value;
+      marble = marbles;
+
+      marbles = marbles->next;
+
+      marbles->previous = marbles->previous->previous;
+      marbles->previous->next = marbles;
       if (players_arr[i % players] > max_score) {
         max_score = players_arr[i % players];
       }
       last_marble_score += 1;
-    } else if ((size_t)last_marble_idx + 2 == arrlen(marbles)) {
-      last_marble_score++;
-      arrpush(marbles, last_marble_score);
-      last_marble_idx = arrlen(marbles) - 1;
     } else {
-      last_marble_idx = (last_marble_idx + 2) % arrlen(marbles);
       last_marble_score++;
-      arrinsat(marbles, (size_t)last_marble_idx, last_marble_score);
+      marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+      marbles = marbles->next;
+
+      marble->previous = marbles;
+      marble->next = marbles->next;
+      marble->value = last_marble_score;
+      marbles->next->previous = marble;
+      marbles->next = marble;
+      marbles = marble;
     }
-    /*print_marbles(&marbles, (size_t)last_marble_idx, i%players);*/
   }
 
-  arrfree(marbles);
   arena_destroy(&arena);
   return max_score;
 }
 
 /* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms) {
+static void print_solution(int part1_result, size_t part2_result,
+                           double time_ms) {
   printf("=== day_9 Results ===\n");
   printf("Part 1: %d\n", part1_result);
-  printf("Part 2: %d\n", part2_result);
+  printf("Part 2: %zu\n", part2_result);
   printf("Time: %.3f ms\n", time_ms);
   printf("===================\n");
 }
@@ -165,7 +202,8 @@ int main(int argc, char **argv) {
   FILE *file;
   clock_t start, end;
   double time_spent;
-  int part1_result, part2_result;
+  int part1_result;
+  size_t part2_result;
 
   /* Determine input filename */
   if (argc > 1) {
