@@ -147,7 +147,8 @@ typedef struct {
 /* end of STB like header stuff */
 
 /* init dynamic array with arena */
-#define pch_arrinit(da, arena_ptr) (pch_arrmres(da, PCH_INIT_CAP, (arena_ptr)))
+#define pch_arrinit(da, arena_ptr)                                             \
+  (pch_arrmres((da), (PCH_INIT_CAP), (arena_ptr)))
 
 /* Append an item to a dynamic array */
 #define pch_arrpush(da, item)                                                  \
@@ -303,7 +304,7 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   size_t total_size;
   void *h;
 
-  if (needed <= cap)
+  if (needed <= cap && da != NULL)
     return da;
 
   cap = pch_next_pow2(needed, PCH_INIT_CAP);
@@ -345,7 +346,7 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
   old_ptr = ptr != NULL ? PCH_DS_HDR(ptr) : NULL;
 
-  if (needed <= old_cap)
+  if (needed <= old_cap && ptr != NULL)
     return ptr;
 
   new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
