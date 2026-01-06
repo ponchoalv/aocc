@@ -63,6 +63,12 @@ and a free (if you don't care about freeing within the arena you could pass
 #define arrcap pch_arr_capacity
 #define arrsetcap pch_arrsetcap
 #define arrlen pch_arr_count
+#define arrclear pcr_arrclear
+#define arrtoslice pch_slice_make
+#define arrtoslicer pch_slice_rest
+#define slicetoarr pch_slice_dup
+#define sliceforeach pch_slice_foreach
+#define arrclone pch_arr_clone
 
 /* Ring Buffer */
 #define rinit pch_rinit
@@ -74,6 +80,7 @@ and a free (if you don't care about freeing within the arena you could pass
 #define rlen pch_arr_count
 #define rsetcap pch_rsetcap
 #define rfull pch_rfull
+#define rclear pch_rclear
 #endif
 
 /* Dynamic Array Implementation took it from https://github.com/tsoding/nob.h */
@@ -85,6 +92,8 @@ and a free (if you don't care about freeing within the arena you could pass
 #ifndef PCH_RING_INIT_CAP
 #define PCH_RING_INIT_CAP 1
 #endif
+
+#define PCH_MAX_IDX ((size_t)-1)
 
 #if defined(PCH_REALLOC) && !defined(PCH_FREE) ||                              \
     !defined(PCH_REALLOC) && defined(PCH_FREE)
@@ -117,6 +126,11 @@ typedef struct {
     } map;
   } meta;
 } pch_ds_hdr;
+
+typedef struct {
+  void *items;
+  size_t count;
+} pch_slice;
 
 #define PCH_DS_HDR(ptr) ((pch_ds_hdr *)(ptr) - 1)
 #define PCH_DS_TYPE(ptr) ((ptr) ? PCH_DS_HDR(ptr)->type : PCH_TYPE_VECTOR)
@@ -204,6 +218,27 @@ typedef struct {
   for ((idx) = 0, (it) = *((da) + (idx)); (idx) < pch_arr_count(da);           \
        (idx)++, (it) = *((da) + (idx)))
 
+#define pcr_arrclear(da) (PCH_DS_HDR(da)->count = 0)
+
+#define pch_slice_make(da, start, length)                                      \
+  pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)),         \
+                       (start), (length))
+
+#define pch_slice_rest(da, start)                                              \
+  pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)),         \
+                       (start), PCH_MAX_IDX)
+
+#define pch_slice_dup(slice, da, arena)                                        \
+  ((da) = pch_slice_to_arr((slice), (da), sizeof(*(da)), (arena)))
+
+#define pch_slice_foreach(i, val, slice, type)                                 \
+  for ((i) = 0;                                                                \
+       (i) < (slice).count && ((val) = ((type *)(slice).items)[(i)], 1);       \
+       ++(i))
+
+#define pch_arr_clone(from, to, arena)                                         \
+  ((to) = pch_da_clone((from), (to), sizeof(*(to)), (arena)))
+
 /* Ring Buffers
   #define rinit pch_rinit
   #define rempty pch_rempty
@@ -221,7 +256,7 @@ typedef struct {
 
 #define pch_rmres(da, len, arena_ptr)                                          \
   (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_RING : 1),                        \
-   (da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr)))
+   ((da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr))))
 
 #define pch_rinit(da, arena_ptr)                                               \
   (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
@@ -240,9 +275,29 @@ typedef struct {
 
 #define pch_rfull(da) (pch_arr_count(da) == pch_arr_capacity(da))
 
+#define pch_rclear(da)                                                         \
+  ((PCH_DS_HDR(da)->count = 0), (PCH_DS_HDR(da)->meta.ring.tail = 0),          \
+   (PCH_DS_HDR(da)->meta.ring.head = 0))
+
 #endif /* INCLUDE_PCH_DS_H_ */
 
 #ifdef PCH_DS_IMPLEMENTATION
+
+size_t pch_next_pow2(size_t n, size_t init) {
+  if (n == 0)
+    return init;
+  n--;
+  n |= n >> 1;
+  n |= n >> 2;
+  n |= n >> 4;
+  n |= n >> 8;
+  n |= n >> 16;
+  if (sizeof(size_t) > 4)
+    n |= n >> 32;
+  n++;
+  return n;
+}
+
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   size_t cap = pch_arr_capacity(da);
   size_t total_size;
@@ -251,8 +306,7 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   if (needed <= cap)
     return da;
 
-  while (cap < needed)
-    cap <<= 1;
+  cap = pch_next_pow2(needed, PCH_INIT_CAP);
 
   /* Calculate total size: Header + Data */
   total_size = sizeof(pch_ds_hdr) + (cap * item_size);
@@ -294,10 +348,10 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
   if (needed <= old_cap)
     return ptr;
 
-  // printf("growing queue to %zu\n", needed);
   new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
-  while (new_cap < needed)
-    new_cap <<= 1;
+
+  new_cap = (needed < PCH_RING_INIT_CAP) ? PCH_RING_INIT_CAP : needed;
+  new_cap = pch_next_pow2(new_cap, PCH_RING_INIT_CAP);
 
   total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
   new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
@@ -347,6 +401,46 @@ size_t pch_update_ring_tail(void *ptr) {
   size_t old_tail = pch_ring_tail(ptr);
   PCH_DS_HDR(ptr)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(ptr));
   return old_tail;
+}
+
+pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size,
+                               size_t start, size_t requested_len) {
+  pch_slice s;
+
+  if (start >= total_count) {
+    s.items = NULL;
+    s.count = 0;
+    return s;
+  }
+
+  if (start + requested_len > total_count || requested_len == PCH_MAX_IDX) {
+    s.count = total_count - start;
+  } else {
+    s.count = requested_len;
+  }
+
+  s.items = (void *)((char *)ptr + (start * item_size));
+
+  return s;
+}
+
+void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size,
+                       void *arena) {
+  /* Create a new dynamic array with the required capacity */
+  new_da = pch_ds_grow(new_da, item_size, s.count, arena);
+  memcpy(new_da, s.items, s.count * item_size);
+  PCH_DS_HDR(new_da)->count = s.count;
+  return new_da;
+}
+
+void *pch_da_clone(void *from, void *to, size_t item_size, void *arena) {
+  to = pch_ds_grow(to, item_size, pch_arr_count(from), arena);
+  memcpy(to, PCH_DS_HDR(from),
+         sizeof(pch_ds_hdr) + pch_arr_count(from) * item_size);
+
+  to = (pch_ds_hdr *)to + 1;
+
+  return to;
 }
 
 #endif /* PCH_IMPLEMENTATION */
