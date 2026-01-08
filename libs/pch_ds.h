@@ -350,7 +350,7 @@ typedef struct {
 #define pch_shput(da, k, v)                                                    \
   (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_STRING),                \
             pch_arr_arena(da)),                                                \
-   pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)),                    \
+   pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)),                     \
                     (PCH_MAP_MODE_STRING)),                                    \
    ((da)[pch_map_current(da)].key = (k)),                                      \
    ((da)[pch_map_current(da)].value = (v)))
@@ -676,8 +676,8 @@ static void pch_map_rehash(void *new_da, void *old_da, size_t item_size,
 //   return nda;
 // }
 
-static void *pch_map_grow(void *ptr, size_t item_size, size_t needed,
-                          size_t keysize, int mode, void *arena) {
+void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize,
+                   int mode, void *arena) {
   pch_ds_hdr *old_h = ptr ? PCH_DS_HDR(ptr) : NULL;
   size_t new_cap;
   size_t num_buckets;
@@ -732,8 +732,8 @@ static void *pch_map_grow(void *ptr, size_t item_size, size_t needed,
   return new_da;
 }
 
-static void pch_map_find(void *da, const void *key, size_t item_size,
-                         size_t keysize, int mode) {
+void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize,
+                  int mode) {
   pch_ds_hdr *h;
   pch_map_slot *slots;
   size_t hash, mask, idx;
@@ -764,8 +764,8 @@ static void pch_map_find(void *da, const void *key, size_t item_size,
   pch_map_current(da) = (-1);
 }
 
-static void pch_map_put_impl(void *da, const void *key, size_t item_size,
-                             size_t keysize, int mode) {
+void pch_map_put_impl(void *da, const void *key, size_t item_size,
+                      size_t keysize, int mode) {
   pch_ds_hdr *h;
   pch_map_slot *slots;
   size_t hash, mask, idx;
@@ -796,6 +796,7 @@ static void pch_map_put_impl(void *da, const void *key, size_t item_size,
   slots[idx].index = (int)h->count;
   pch_map_current(da) = (int)h->count;
   h->count++;
+  return;
 }
 
 #endif /* PCH_IMPLEMENTATION */
