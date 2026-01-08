@@ -338,7 +338,7 @@ typedef struct
 
 #define pch_mres(da, len, mode, arena)                                                                                 \
     (!(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
-         ? ((da) = pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key), (mode), arena))                         \
+         ? ((da) = (pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key), (mode), arena)), (da))                 \
          : (da))
 
 /* Binary Get: k is passed by address */
@@ -595,11 +595,11 @@ static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t 
     {
         const char *search_key = (const char *)key;
         const char *entry_key = *(const char **)entry;
-        return (entry_key && search_key) ? (strcmp(search_key, entry_key) == 0) : 0;
+        return 0 == (entry_key && search_key) ? (strcmp(search_key, entry_key)) : 0;
     }
     else
     {
-        return memcmp(key, entry, keysize) == 0;
+        return 0 == memcmp(key, entry, keysize);
     }
 }
 
@@ -620,137 +620,93 @@ static size_t pch_hash_fn(const void *ptr, size_t keysize, int mode)
         return pch_hash_bytes(ptr, keysize);
 }
 
-static void pch_map_rehash(void *new_da, void *old_da, size_t item_size, size_t keysize, int mode)
+static void pch_map_rehash(void *da, size_t item_size, size_t keysize, int mode)
 {
-    pch_ds_hdr *new_h, *old_h;
-    pch_map_slot *new_slots;
+    pch_ds_hdr *da_h;
+    pch_map_slot *slots;
     size_t new_mask, i, h, idx;
-    void *old_entry;
+    void *entry;
 
-    new_h = PCH_DS_HDR(new_da);
-    old_h = PCH_DS_HDR(old_da);
+    da_h = PCH_DS_HDR(da);
 
     /* Sparse array lives at the end: Header + Dense[Capacity] */
-    new_slots = (pch_map_slot *)((char *)new_da + (new_h->capacity * item_size));
-    new_mask = (new_h->capacity * 2) - 1;
+    slots = PCH_MAP_SLOTS(da);
+    new_mask = (pch_arr_capacity(da) * 2) - 1;
 
-    for (i = 0; i < old_h->count; ++i)
+    /* 4. Initialize hashes to 0 */
+    memset(slots, 0, (pch_arr_capacity(da) * 2) * sizeof(pch_map_slot));
+
+    printf("count is %zu\n", da_h->count);
+    printf("capacity is %zu\n", da_h->capacity);
+    for (i = 0; i < da_h->count; ++i)
     {
-        old_entry = (char *)old_da + (i * item_size);
+        entry = (char *)da + (i * item_size);
 
         /* 1. Calculate hash of the key (Assumed to be at start of struct) */
-        h = pch_hash_fn(old_entry, keysize, mode);
+        h = pch_hash_fn(entry, keysize, mode);
         idx = h & new_mask;
 
         /* 2. Linear probe for an empty slot in the new sparse array */
-        while (new_slots[idx].hash != 0)
+        while (slots[idx].hash != 0)
         {
             idx = (idx + 1) & new_mask;
         }
 
         /* 3. Link sparse slot to dense index */
-        new_slots[idx].hash = h;
-        new_slots[idx].index = (int)i;
-
-        /* 4. Copy data to new dense location */
-        memcpy((char *)new_da + (i * item_size), old_entry, item_size);
+        slots[idx].hash = h;
+        slots[idx].index = (int)i;
     }
-
-    new_h->count = old_h->count;
 }
-
-// static void *pch_map_grow(void *da, size_t isize, size_t ksize, int str,
-//                           void *arena) {
-//   pch_ds_hdr *oh = da ? PCH_DS_HDR(da) : NULL;
-//   size_t ncap = oh ? oh->capacity * 2 : 8;
-//   size_t nbs = ncap * 2;
-//   size_t boff = ncap * isize;
-//   size_t total = sizeof(pch_ds_hdr) + boff + (nbs * sizeof(pch_map_slot));
-
-//   /* Using malloc here; replace with PCH_REALLOC(arena, ...) for your
-//   build
-//   */ void *raw = malloc(total); pch_ds_hdr *nh = (pch_ds_hdr *)raw; void
-//   *nda = (void *)(nh + 1); pch_map_slot *ns = (pch_map_slot *)((char *)nda
-//   + boff); size_t i;
-
-//   memset(raw, 0, total);
-//   nh->arena = arena;
-//   nh->capacity = ncap;
-//   nh->type = PCH_TYPE_MAP;
-//   nh->meta.map.buckets_offset = boff;
-//   nh->meta.map.load_factor = 75;
-//   for (i = 0; i < nbs; i++)
-//     ns[i].index = -1;
-
-//   if (da) {
-//     size_t mask = nbs - 1;
-//     for (i = 0; i < oh->count; i++) {
-//       void *e = (char *)da + (i * isize);
-//       size_t h = str ? _pch_hstr(*(char **)e) : _pch_hbin(e, ksize);
-//       size_t idx = h & mask;
-//       while (ns[idx].hash != 0)
-//         idx = (idx + 1) & mask;
-//       ns[idx].hash = h;
-//       ns[idx].index = (int)i;
-//       memcpy((char *)nda + (i * isize), e, isize);
-//     }
-//     nh->count = oh->count;
-//     free(oh);
-//   }
-//   return nda;
-// }
 
 void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena)
 {
-    pch_ds_hdr *old_h = ptr ? PCH_DS_HDR(ptr) : NULL;
+    pch_ds_hdr *current_h = NULL;
     size_t new_cap;
     size_t num_buckets;
     size_t dense_size;
-    size_t sparse_size;
     size_t total_size;
-    void *new_raw;
-    pch_ds_hdr *new_h;
-    void *new_da;
-    pch_map_slot *new_buckets;
+    void *da;
+    void *h;
 
     new_cap = (needed < PCH_MAP_INIT_CAP) ? PCH_MAP_INIT_CAP : needed;
     new_cap = pch_next_pow2(new_cap, PCH_MAP_INIT_CAP);
+
+    if ((ptr != NULL) && new_cap <= pch_arr_capacity(ptr))
+    {
+        return ptr;
+    }
 
     num_buckets = new_cap * 2;
 
     /* 2. Calculate Total Size: Header + Dense + Sparse */
     dense_size = new_cap * item_size;
-    sparse_size = num_buckets * sizeof(pch_map_slot);
-    total_size = sizeof(pch_ds_hdr) + dense_size + sparse_size;
+    total_size = sizeof(pch_ds_hdr) + dense_size + (num_buckets * sizeof(pch_map_slot));
 
     /* 3. Allocation */
-    new_raw = PCH_REALLOC(arena, NULL, total_size);
-    new_h = (pch_ds_hdr *)new_raw;
+    h = PCH_REALLOC(arena, (ptr) ? PCH_DS_HDR(ptr) : NULL, total_size);
+    assert(h != NULL && "No more ram for you");
 
-    new_h->arena = arena;
-    new_h->capacity = new_cap;
-    new_h->count = 0; /* Will be incremented during rehash */
-    new_h->type = PCH_TYPE_MAP;
-    new_h->meta.map.buckets_offset = dense_size;
-    new_h->meta.map.factor = PCH_MAP_INITIAL_FACTOR;
-    new_h->meta.map.current = -1;
+    current_h = (pch_ds_hdr *)h;
+    da = (void *)(current_h + 1);
 
-    new_da = (void *)(new_h + 1);
-    new_buckets = (pch_map_slot *)((char *)new_da + dense_size);
-
-    /* 4. Initialize hashes to 0 */
-    memset(new_buckets, 0, num_buckets * sizeof(pch_map_slot));
+    current_h->capacity = new_cap;
+    current_h->meta.map.buckets_offset = dense_size;
 
     /* 5. Rehash if old data exists */
     if (ptr)
     {
-        /* We must iterate through the OLD dense array and
-           insert them into the NEW sparse buckets. */
-        pch_map_rehash(new_da, ptr, item_size, keysize, mode);
-        PCH_FREE(arena, old_h);
+        pch_map_rehash(da, item_size, keysize, mode);
+    }
+    else
+    {
+        current_h->arena = arena;
+        current_h->count = 0;
+        current_h->type = PCH_TYPE_MAP;
+        current_h->meta.map.factor = PCH_MAP_INITIAL_FACTOR;
+        current_h->meta.map.current = -1;
     }
 
-    return new_da;
+    return da;
 }
 
 void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode)
