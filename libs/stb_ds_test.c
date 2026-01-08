@@ -12,6 +12,9 @@
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 
+#define STBDS_NO_SHORT_NAMES
+#define STB_DS_IMPLEMENTATION
+#include "stb_ds.h"
 /*
 typedef struct {
     int data[MAX_SIZE];
@@ -44,31 +47,39 @@ int dequeue(ring_buffer_t *q) {
 }
 */
 
-/*typedef struct Map {
-  char *key;
-  int value;
-} Map;*/
-
 typedef struct Point {
   int x;
   int y;
 } Point;
+
+typedef struct Map {
+  Point key;
+  int value;
+} Map;
+
+typedef struct MapStr {
+  char *key;
+  int value;
+} MapStr;
 
 typedef char **StringArray;
 typedef Point *Points;
 typedef int *Numbers;
 
 int main(void) {
-  // Map *map = NULL;
+  Map *map = NULL;
+  MapStr *mapstr = NULL;
   StringArray strarr = NULL;
   StringArray sfromslice = NULL;
   char *poped;
   Arena arena = arena_create(mega_byte * 1);
   Points ps = NULL;
   Point p = {0};
+  Point p2 = {0};
   int x = 0, y = 0;
   // Numbers ring = NULL;
-  // int val;
+  int val;
+
   size_t i = 0;
   pch_slice slice;
 
@@ -76,6 +87,79 @@ int main(void) {
   // rinit(ring, &arena);
   arrsetcap(strarr, 2048);
   arrsetcap(ps, 100);
+
+  p.x = 2;
+  p.y = 4;
+
+  p2.x = 2;
+  p2.y = 4;
+  printf("hashed 1 %zu\n", pch_hash_bytes(&p, sizeof(p)));
+  printf("hashed 2 %zu\n", pch_hash_bytes(&p, sizeof(p2)));
+
+  // stbds_hmput(map, p, 1);
+
+  // stbds_hmput(map, p, 23);
+
+  bhinit(map, &arena);
+
+  if ((val = bhget(map, p)) && ok(map)) {
+    printf("shouldn't print value in p %d\n", val);
+  } else {
+    printf("not found on empty map\n");
+  }
+
+  bhput(map, p, 55);
+  p2.x = 3;
+  p2.y = 4;
+  bhput(map, p2, 35);
+
+  // printf("founded %d\n",
+  //        pch_is_key_equal(map, &p2, sizeof(*map), sizeof(p), 0, 0));
+  // p.x = 4;
+
+  if ((val = bhget(map, p)) && ok(map)) {
+    printf("value in p %d\n", val);
+  }
+
+  p.x = 45;
+  if ((val = bhget(map, p)) && ok(map)) {
+    printf("shouldn't print value in p %d\n", val);
+  } else {
+    printf("not found\n");
+  }
+
+  if ((val = bhget(map, p2)) && ok(map)) {
+    printf("value in p2 %d\n", val);
+  }
+
+  shinit(mapstr, &arena);
+
+  shput(mapstr, "hola", 1);
+  shput(mapstr, "hola", 3);
+  shput(mapstr, "chau", 5);
+
+  printf("value in hola p %d\n", shget(mapstr, "hola"));
+  printf("value in chaus p %d\n", shget(mapstr, "chau"));
+
+  p.x = 2;
+  p.y = 5;
+  p.x = 2;
+  p.y = 5;
+
+  printf("hashed 3 %zu\n", pch_hash_bytes(&p, sizeof(p)));
+  printf("hashed 3 %zu\n", pch_hash_bytes(&p, sizeof(p2)));
+
+  // stbds_hmput(map, p, 22);
+  // stbds_hmput(map, p2, 223);
+
+  printf("hashed string 1 %zu\n", pch_hash_string("pepe"));
+  printf("hashed string 2 %zu\n", pch_hash_string("pepe"));
+  printf("hashed string 3 %zu\n", pch_hash_string(strdup("pepe")));
+
+  // for (i = 0; (long)i < stbds_hmlen(map); i++) {
+  //   printf("the value at (%d,%d), is %d\n", map[i].key.x, map[i].key.y,
+  //          map[i].value);
+  // }
 
   // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
   // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
@@ -127,10 +211,12 @@ int main(void) {
   // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
   //        rlen(ring));
   // // val = rdeq(ring);
-  // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+  // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring),
+  // val,
   // //        rlen(ring));
   // // val = rdeq(ring);
-  // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
+  // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring),
+  // val,
   // //        rlen(ring));
   // renq(ring, 8);
   // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
@@ -189,13 +275,15 @@ int main(void) {
   // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
   // for (i = 0; i < 512; i++) {
   //   val = renq(ring, i);
-  //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+  //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring),
+  //   val,
   //          rlen(ring));
   // }
 
   // for (i = 0; i < 256; i++) {
   //   val = rdeq(ring);
-  //   printf("head is %zu and with value %d len is %zu\n", rhead(ring), val,
+  //   printf("head is %zu and with value %d len is %zu\n", rhead(ring),
+  //   val,
   //          rlen(ring));
   // }
 
@@ -203,20 +291,22 @@ int main(void) {
 
   // for (i = 6000; i < 6512; i++) {
   //   val = renq(ring, i);
-  //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
+  //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring),
+  //   val,
   //          rlen(ring));
   // }
 
   // for (i = 0; !rempty(ring); i++) {
   //   val = rdeq(ring);
-  //   printf("head is %zu and with value %d len is %zu\n", rhead(ring), val,
+  //   printf("head is %zu and with value %d len is %zu\n", rhead(ring),
+  //   val,
   //          rlen(ring));
   // }
 
   // val = rdeq(ring);
   // printf("rhead is %zu and val is %d\n", rhead(ring), val);
-  // printf("the tail is %d, and the head is %d\n", rhead(ring), rtail(ring));
-  // printf("hslen, %zu\n", shlen(map));
+  // printf("the tail is %d, and the head is %d\n", rhead(ring),
+  // rtail(ring)); printf("hslen, %zu\n", shlen(map));
   printf("arrlen, %zu\n", arrlen(strarr));
 
   arrpush(strarr, "one");
