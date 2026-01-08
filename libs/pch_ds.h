@@ -401,7 +401,7 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
   size_t total_size;
   void *h;
 
-  if (needed <= cap && da != NULL)
+  if (da != NULL && needed <= cap)
     return da;
 
   cap = pch_next_pow2(needed, PCH_INIT_CAP);

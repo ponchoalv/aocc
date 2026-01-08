@@ -7,8 +7,9 @@
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 
-#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
-#define PCH_FREE(A, P) ((void)0)
+#define PCH_REALLOC(A, P, N)                                                   \
+  (A) == NULL ? realloc(P, N) : arena_realloc(A, P, N, sizeof(void *))
+#define PCH_FREE(A, P) (A) == NULL ? free(P) : ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
@@ -24,15 +25,14 @@ typedef struct {
 } StringMap;
 
 int main(int argc, char **argv) {
-  Arena arena = arena_create(mega_byte * 4);
+  Arena arena = arena_create(mega_byte * 256);
   char **includes = NULL;
   StringMap *unique = NULL;
   size_t i = 0;
   size_t len = 0;
   char **ignores = NULL;
-  size_t ignores_len;
+  size_t ignores_len = 0;
 
-  getchar();
   if (argc < 2) {
     printf("USAGE: ./find_classes <start_with_pattern> <ignores>\n");
     return 1;
@@ -84,46 +84,69 @@ static int check_ignores(char *name, char **ignores, size_t len) {
 
 void parse_dirs(const char *path, char ***includes, const char *pattern,
                 size_t len, char **ignores, size_t ignores_len) {
-  DIR *dir = opendir(path);
+  Arena ringArena = arena_create(mega_byte * 256);
   struct dirent *dp = NULL;
-  char buff[256];
+  char buff[4096];
   char *line = NULL;
   size_t linecap = 0;
   ssize_t linelen;
   FILE *fd = NULL;
+  char **paths = NULL;
 
-  while ((dp = readdir(dir)) != NULL) {
-    if (strcmp(dp->d_name, ".") == 0 || strcmp(dp->d_name, "..") == 0 ||
-        check_ignores(dp->d_name, ignores, ignores_len))
-      continue;
-    switch (dp->d_type) {
-    case DT_DIR:
-      // printf("%s/%s is a dir\n", path, dp->d_name);
-      sprintf(buff, "%s/%s", path, dp->d_name);
-      parse_dirs(buff, includes, pattern, len, ignores, ignores_len);
-      break;
-    case DT_REG:
-      // printf("%s/%s is a file\n", path, dp->d_name);
-      sprintf(buff, "%s/%s", path, dp->d_name);
-      fd = fopen(buff, "r");
-      while ((linelen = getline(&line, &linecap, fd)) > 0) {
-        if (strncmp(line, pattern, len) == 0) {
-          arrpush(*includes, strdup(line));
+  rinit(paths, &ringArena);
+  renq(paths, strdup(path));
+
+  while (!rempty(paths)) {
+    char *current_path = rdeq(paths);
+    DIR *dir = opendir(current_path);
+    if (dir) {
+      while ((dp = readdir(dir)) != NULL) {
+        if (strcmp(dp->d_name, ".") == 0 || strcmp(dp->d_name, "..") == 0 ||
+            check_ignores(dp->d_name, ignores, ignores_len))
+          continue;
+        switch (dp->d_type) {
+        case DT_DIR:
+          sprintf(buff, "%s/%s", current_path, dp->d_name);
+          renq(paths, strdup(buff));
+          break;
+        case DT_REG:
+          sprintf(buff, "%s/%s", current_path, dp->d_name);
+          fd = fopen(buff, "r");
+          if (fd) {
+            while ((linelen = getline(&line, &linecap, fd)) > 0) {
+              if (strncmp(line, pattern, len) == 0) {
+                arrpush(*includes, strdup(line));
+              }
+            }
+          } else {
+            printf("cound't open file %s\n", buff);
+          }
+          if (fd)
+            fclose(fd);
+          break;
+        case DT_UNKNOWN:
+        case DT_FIFO:
+        case DT_CHR:
+        case DT_BLK:
+        case DT_LNK:
+        case DT_SOCK:
+        case DT_WHT:
+          break;
         }
       }
-      break;
-    case DT_UNKNOWN:
-    case DT_FIFO:
-    case DT_CHR:
-    case DT_BLK:
-    case DT_LNK:
-    case DT_SOCK:
-    case DT_WHT:
-      printf("we don't care\n");
-      break;
+      if (dir)
+        closedir(dir);
+    } else {
+      printf("couldn't open directory %s\n", current_path);
     }
+    if (current_path)
+      free(current_path);
   }
 
+  if (line)
+    free(line);
   if (fd)
     fclose(fd);
+
+  arena_destroy(&ringArena);
 }
