@@ -92,12 +92,16 @@ and a free (if you don't care about freeing within the arena you could pass
 #define shput pch_shput
 #define bhget pch_bhget
 #define shget pch_shget
+#define bhgetp pch_bhgetp
+#define shgetp pch_shgetp
+#define shgeti pch_bhgeti
+#define bhgeti pch_shgeti
 #define bhdel pch_bhdel
 #define shdel pch_shdel
 #define mlen pch_mlen
 #define msetcap pch_msetcap
 #define mclear pch_mclear
-#define ok pch_ok
+#define mfok pch_ok
 
 #endif /* PCH_NO_SHORT_NAMES */
 
@@ -127,8 +131,7 @@ and a free (if you don't care about freeing within the arena you could pass
 #define PCH_MAP_MODE_BINARY 0
 #define PCH_MAP_MODE_STRING 1
 
-#if defined(PCH_REALLOC) && !defined(PCH_FREE) ||                              \
-    !defined(PCH_REALLOC) && defined(PCH_FREE)
+#if defined(PCH_REALLOC) && !defined(PCH_FREE) || !defined(PCH_REALLOC) && defined(PCH_FREE)
 #error "You must define both PCH_REALLOC and PCH_FREE, or neither."
 #endif
 #if !defined(PCH_REALLOC) && !defined(PCH_FREE)
@@ -138,50 +141,55 @@ and a free (if you don't care about freeing within the arena you could pass
 #endif
 
 /* STB like header stuff */
-typedef enum { PCH_TYPE_VECTOR = 0, PCH_TYPE_RING, PCH_TYPE_MAP } pch_ds_type;
+typedef enum
+{
+    PCH_TYPE_VECTOR = 0,
+    PCH_TYPE_RING,
+    PCH_TYPE_MAP
+} pch_ds_type;
 
-typedef struct {
-  void *arena;
-  size_t count;
-  size_t capacity;
-  pch_ds_type type;
-  /* We use a union here to store extra metadata without an indirection */
-  union {
-    struct {
-      size_t head;
-      size_t tail;
-    } ring;
-    struct {
-      size_t buckets_offset;
-      int factor;
-      int current;
-    } map;
-  } meta;
+typedef struct
+{
+    void *arena;
+    size_t count;
+    size_t capacity;
+    pch_ds_type type;
+    /* We use a union here to store extra metadata without an indirection */
+    union {
+        struct
+        {
+            size_t head;
+            size_t tail;
+        } ring;
+        struct
+        {
+            size_t buckets_offset;
+            int factor;
+            int current;
+        } map;
+    } meta;
 } pch_ds_hdr;
 
-typedef struct {
-  void *items;
-  size_t count;
+typedef struct
+{
+    void *items;
+    size_t count;
 } pch_slice;
 
-typedef struct {
-  size_t hash;
-  int index;
+typedef struct
+{
+    size_t hash;
+    int index;
 } pch_map_slot;
 
-#define PCH_MAP_SLOTS(da)                                                      \
-  ((pch_map_slot *)((char *)(da) + PCH_DS_HDR(da)->meta.map.buckets_offset))
+#define PCH_MAP_SLOTS(da) ((pch_map_slot *)((char *)(da) + PCH_DS_HDR(da)->meta.map.buckets_offset))
 
-#define PCH_MAP_GROW_CHECK(da)                                                 \
-  (PCH_DS_HDR(da)->count >=                                                    \
-   (PCH_DS_HDR(da)->capacity * pch_map_factor(da) / (100)))
+#define PCH_MAP_GROW_CHECK(da) (PCH_DS_HDR(da)->count >= ((PCH_DS_HDR(da)->capacity) * (pch_map_factor(da)) / (100)))
 
 #define PCH_DS_HDR(ptr) ((pch_ds_hdr *)(ptr) - 1)
 #define PCH_DS_TYPE(ptr) ((ptr) ? PCH_DS_HDR(ptr)->type : PCH_TYPE_VECTOR)
-#define PCH_DS_META_RING(ptr)                                                  \
-  (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_RING), (PCH_DS_HDR(ptr)->meta.ring))
-#define PCH_DS_META_MAP(ptr)                                                   \
-  (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_MAP), (PCH_DS_HDR(ptr)->meta.map))
+#define PCH_DS_META_RING(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_RING), (PCH_DS_HDR(ptr)->meta.ring))
+#define PCH_DS_META_MAP(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_MAP), (PCH_DS_HDR(ptr)->meta.map))
 
 #define pch_arr_count(a) ((a) ? PCH_DS_HDR(a)->count : (0))
 #define pch_arr_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : PCH_INIT_CAP)
@@ -194,127 +202,108 @@ typedef struct {
 /* end of STB like header stuff */
 
 /* init dynamic array with arena */
-#define pch_arrinit(da, arena_ptr)                                             \
-  (pch_arrmres((da), (PCH_INIT_CAP), (arena_ptr)))
+#define pch_arrinit(da, arena_ptr) (pch_arrmres((da), (PCH_INIT_CAP), (arena_ptr)))
 
 /* Append an item to a dynamic array */
-#define pch_arrpush(da, item)                                                  \
-  do {                                                                         \
-    pch_arrmres((da), pch_arr_count(da) + 1, pch_arr_arena(da));               \
-    (da)[PCH_DS_HDR(da)->count++] = (item);                                    \
-  } while (0)
+#define pch_arrpush(da, item)                                                                                          \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        pch_arrmres((da), pch_arr_count(da) + 1, pch_arr_arena(da));                                                   \
+        (da)[PCH_DS_HDR(da)->count++] = (item);                                                                        \
+    } while (0)
 
-#define pch_arrfree(da)                                                        \
-  ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0),       \
-   (da) = NULL)
+#define pch_arrfree(da) ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0), (da) = NULL)
 
 /* Append several items to a dynamic array */
-#define pch_arrpushn(da, new_items, new_items_count)                           \
-  do {                                                                         \
-    pch_arrmres((da), pch_arr_count(da) + (new_items_count));                  \
-    memcpy((da) + pch_arr_count(da), (new_items),                              \
-           (new_items_count) * sizeof(*(da)));                                 \
-    PCH_DS_HDR(da)->count += (new_items_count);                                \
-  } while (0)
+#define pch_arrpushn(da, new_items, new_items_count)                                                                   \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        pch_arrmres((da), pch_arr_count(da) + (new_items_count));                                                      \
+        memcpy((da) + pch_arr_count(da), (new_items), (new_items_count) * sizeof(*(da)));                              \
+        PCH_DS_HDR(da)->count += (new_items_count);                                                                    \
+    } while (0)
 
-#define pch_arrlast(da)                                                        \
-  (da)[(assert(pch_arr_count(da) > 0), pch_arr_count(da) - 1)]
+#define pch_arrlast(da) (da)[(assert(pch_arr_count(da) > 0), pch_arr_count(da) - 1)]
 
-#define pch_arrpop(da)                                                         \
-  (da)[(assert(pch_arr_count(da) > 0), --PCH_DS_HDR(da)->count)]
+#define pch_arrpop(da) (da)[(assert(pch_arr_count(da) > 0), --PCH_DS_HDR(da)->count)]
 
-#define pch_arrdelui(da, idx)                                                  \
-  do {                                                                         \
-    size_t j = (idx);                                                          \
-    assert(j < pch_arr_count(da));                                             \
-    (da)[j] = (da)[--PCH_DS_HDR(da)->count];                                   \
-  } while (0)
+#define pch_arrdelui(da, idx)                                                                                          \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        size_t j = (idx);                                                                                              \
+        assert(j < pch_arr_count(da));                                                                                 \
+        (da)[j] = (da)[--PCH_DS_HDR(da)->count];                                                                       \
+    } while (0)
 
-#define pch_arrinsn(da, idx, len)                                              \
-  (assert((idx) < pch_arr_count(da)),                                          \
-   pch_arrmres((da), pch_arr_count(da) + (len), pch_arr_arena(da)),            \
-   memmove(&(da)[(idx) + (len)], &(da)[(idx)],                                 \
-           sizeof(*(da)) * (pch_arr_count(da) - (idx))),                       \
-   PCH_DS_HDR(da)->count += (len))
+#define pch_arrinsn(da, idx, len)                                                                                      \
+    (assert((idx) < pch_arr_count(da)), pch_arrmres((da), pch_arr_count(da) + (len), pch_arr_arena(da)),               \
+     memmove(&(da)[(idx) + (len)], &(da)[(idx)], sizeof(*(da)) * (pch_arr_count(da) - (idx))),                         \
+     PCH_DS_HDR(da)->count += (len))
 
-#define pch_arrinsat(da, idx, item)                                            \
-  (pch_arrinsn((da), (idx), 1), (da)[(idx)] = (item),                          \
-   ((idx) + 1 == pch_arr_count(da) ? (da)[(idx)] : (da)[(idx + 1)]))
+#define pch_arrinsat(da, idx, item)                                                                                    \
+    (pch_arrinsn((da), (idx), 1), (da)[(idx)] = (item),                                                                \
+     ((idx) + 1 == pch_arr_count(da) ? (da)[(idx)] : (da)[(idx + 1)]))
 
-#define pch_arrdeli(da, idx, item)                                             \
-  do {                                                                         \
-    assert((idx) < pch_arr_count(da));                                         \
-    item = (da)[(idx)];                                                        \
-    memmove(&(da)[(idx)], &((da)[(idx) + 1]),                                  \
-            sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx)));          \
-  } while (0)
+#define pch_arrdeli(da, idx, item)                                                                                     \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        assert((idx) < pch_arr_count(da));                                                                             \
+        item = (da)[(idx)];                                                                                            \
+        memmove(&(da)[(idx)], &((da)[(idx) + 1]), sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx)));            \
+    } while (0)
 
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
 
-#define pch_arrmres(da, len, arena_ptr)                                        \
-  (assert(PCH_DS_TYPE(da) == PCH_TYPE_VECTOR),                                 \
-   (da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
+#define pch_arrmres(da, len, arena_ptr)                                                                                \
+    (assert(PCH_DS_TYPE(da) == PCH_TYPE_VECTOR), (da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
 
-#define pch_arrsetcap(da, cap)                                                 \
-  ((da) = pch_ds_grow((da), sizeof(*(da)), (cap), pch_arr_arena(da)))
+#define pch_arrsetcap(da, cap) ((da) = pch_ds_grow((da), sizeof(*(da)), (cap), pch_arr_arena(da)))
 
-#define pch_arrreplace(da, idx, item, old_item)                                \
-  (assert((idx) < pch_arr_count(da)), ((old_item) = (da)[(idx)]),              \
-   (da)[(idx)] = (item), old_item)
+#define pch_arrreplace(da, idx, item, old_item)                                                                        \
+    (assert((idx) < pch_arr_count(da)), ((old_item) = (da)[(idx)]), (da)[(idx)] = (item), old_item)
 
-#define pch_arrforeach(idx, it, da)                                            \
-  for ((idx) = 0, (it) = *((da) + (idx)); (idx) < pch_arr_count(da);           \
-       (idx)++, (it) = *((da) + (idx)))
+#define pch_arrforeach(idx, it, da)                                                                                    \
+    for ((idx) = 0, (it) = *((da) + (idx)); (idx) < pch_arr_count(da); (idx)++, (it) = *((da) + (idx)))
 
 #define pcr_arrclear(da) (PCH_DS_HDR(da)->count = 0)
 
-#define pch_slice_make(da, start, length)                                      \
-  pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)),         \
-                       (start), (length))
+#define pch_slice_make(da, start, length)                                                                              \
+    pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)), (start), (length))
 
-#define pch_slice_rest(da, start)                                              \
-  pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)),         \
-                       (start), PCH_MAX_IDX)
+#define pch_slice_rest(da, start)                                                                                      \
+    pch_slice_from_array((void *)(da), pch_arr_count(da), sizeof(*(da)), (start), PCH_MAX_IDX)
 
-#define pch_slice_dup(slice, da, arena)                                        \
-  ((da) = pch_slice_to_arr((slice), (da), sizeof(*(da)), (arena)))
+#define pch_slice_dup(slice, da, arena) ((da) = pch_slice_to_arr((slice), (da), sizeof(*(da)), (arena)))
 
-#define pch_slice_foreach(i, val, slice, type)                                 \
-  for ((i) = 0;                                                                \
-       (i) < (slice).count && ((val) = ((type *)(slice).items)[(i)], 1);       \
-       ++(i))
+#define pch_slice_foreach(i, val, slice, type)                                                                         \
+    for ((i) = 0; (i) < (slice).count && ((val) = ((type *)(slice).items)[(i)], 1); ++(i))
 
-#define pch_arr_clone(from, to, arena)                                         \
-  ((to) = pch_da_clone((from), (to), sizeof(*(to)), (arena)))
+#define pch_arr_clone(from, to, arena) ((to) = pch_da_clone((from), (to), sizeof(*(to)), (arena)))
 
 #define pch_ring_head(a) ((a) ? PCH_DS_META_RING(a).head : 0)
 #define pch_ring_tail(a) ((a) ? PCH_DS_META_RING(a).tail : 0)
 #define pch_ring_mask(a) (pch_arr_capacity(a) - 1)
 
-#define pch_rmres(da, len, arena_ptr)                                          \
-  (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_RING : 1),                        \
-   ((da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr))))
+#define pch_rmres(da, len, arena_ptr)                                                                                  \
+    (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_RING : 1),                                                              \
+     ((da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr))))
 
-#define pch_rinit(da, arena_ptr)                                               \
-  (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
+#define pch_rinit(da, arena_ptr) (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
 
 #define pch_rsetcap(da, cap) (pch_rmres((da), (cap), (pch_arr_arena(da))))
 
 #define pch_rempty(da) (pch_arr_count(da) == 0)
 
-#define pch_renq(da, item)                                                     \
-  (pch_rmres((da), pch_arr_count(da) + 1, pch_arr_arena(da)),                  \
-   (PCH_DS_HDR(da)->count++), ((da)[pch_update_ring_tail(da)] = (item)))
+#define pch_renq(da, item)                                                                                             \
+    (pch_rmres((da), pch_arr_count(da) + 1, pch_arr_arena(da)), (PCH_DS_HDR(da)->count++),                             \
+     ((da)[pch_update_ring_tail(da)] = (item)))
 
-#define pch_rdeq(da)                                                           \
-  (assert((!pch_rempty(da))), (PCH_DS_HDR(da)->count--),                       \
-   ((da)[(pch_update_ring_head(da))]))
+#define pch_rdeq(da) (assert((!pch_rempty(da))), (PCH_DS_HDR(da)->count--), ((da)[(pch_update_ring_head(da))]))
 
 #define pch_rfull(da) (pch_arr_count(da) == pch_arr_capacity(da))
 
-#define pch_rclear(da)                                                         \
-  ((PCH_DS_HDR(da)->count = 0), (PCH_DS_HDR(da)->meta.ring.tail = 0),          \
-   (PCH_DS_HDR(da)->meta.ring.head = 0))
+#define pch_rclear(da)                                                                                                 \
+    ((PCH_DS_HDR(da)->count = 0), (PCH_DS_HDR(da)->meta.ring.tail = 0), (PCH_DS_HDR(da)->meta.ring.head = 0))
 
 /* Start Map Stuff */
 
@@ -333,212 +322,237 @@ typedef struct {
 // #define mclear pch_mclear
 
 /* Helper macros to access to buckets, check if growth is needed, etc */
-#define pch_bhinit(da, arena)                                                  \
-  (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_BINARY), (arena)))
+#define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_BINARY), (arena)))
 
-#define pch_shinit(da, arena)                                                  \
-  (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_STRING), (arena)))
+#define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_STRING), (arena)))
 
-#define pch_bhput(da, k, v)                                                    \
-  ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_BINARY),               \
-             pch_arr_arena(da))),                                              \
-   (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)),                   \
-                     (PCH_MAP_MODE_BINARY))),                                  \
-   ((da)[pch_map_current(da)].key = (k)),                                      \
-   ((da)[pch_map_current(da)].value = (v)))
+#define pch_bhput(da, k, v)                                                                                            \
+    ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_BINARY), pch_arr_arena(da))),                                \
+     (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)), (PCH_MAP_MODE_BINARY))),                                \
+     ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
-#define pch_shput(da, k, v)                                                    \
-  (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_STRING),                \
-            pch_arr_arena(da)),                                                \
-   pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)),                     \
-                    (PCH_MAP_MODE_STRING)),                                    \
-   ((da)[pch_map_current(da)].key = (k)),                                      \
-   ((da)[pch_map_current(da)].value = (v)))
+#define pch_shput(da, k, v)                                                                                            \
+    (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_STRING), pch_arr_arena(da)),                                  \
+     pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)), (PCH_MAP_MODE_STRING)),                                   \
+     ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
-#define pch_mres(da, len, mode, arena)                                         \
-  (!(da) || PCH_MAP_GROW_CHECK(da)                                             \
-       ? ((da) = pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key),   \
-                              (mode), arena))                                  \
-       : (da))
+#define pch_mres(da, len, mode, arena)                                                                                 \
+    (!(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
+         ? ((da) = pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key), (mode), arena))                         \
+         : (da))
 
 /* Binary Get: k is passed by address */
-#define pch_bhget(da, k)                                                       \
-  (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_BINARY),                   \
-            (pch_arr_arena(da))),                                              \
-   (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), \
-    ((da)[pch_map_current(da)].value)))
+#define pch_bhget(da, k)                                                                                               \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), ((da)[pch_map_current(da)].value)))
+
+#define pch_bhgetp(da, k)                                                                                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
+      (&((da)[pch_map_current(da)].value))))
 
 /* String Get: k is the char* */
-#define pch_shget(da, k)                                                       \
-  (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_STRING_MODE),                   \
-            (pch_arr_arena(da))),                                              \
-   (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),          \
-    ((da)[pch_map_current(da)].value)))
+#define pch_shget(da, k)                                                                                               \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)), ((da)[pch_map_current(da)].value)))
+
+#define pch_shgetp(da, k)                                                                                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)), (&((da)[pch_map_current(da)].value))))
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
+
+#define pch_bhgeti(da, k)                                                                                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), pch_map_current(da)))
+
+#define pch_shgeti(da, k)                                                                                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
+     pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)), (pch_map_current(da)))
+
+#define pch_mempty(da) (pch_arr_count(da) == 0)
+
+#define pch_mlen(da) (pch_arr_count(da))
+
+#define pch_msetcap(da, len)                                                                                           \
+    (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_MODE_BINARY),                  \
+              (pch_arr_arena(da))))
+
+// #define bhdel pch_bhdel
+// #define shdel pch_shdel
 
 #endif /* INCLUDE_PCH_DS_H_ */
 
 #ifdef PCH_DS_IMPLEMENTATION
 
-static size_t pch_next_pow2(size_t n, size_t init) {
-  if (n == 0)
-    return init;
-  n--;
-  n |= n >> 1;
-  n |= n >> 2;
-  n |= n >> 4;
-  n |= n >> 8;
-  n |= n >> 16;
-  if (sizeof(size_t) > 4)
-    n |= n >> 32;
-  n++;
-  return n;
+static size_t pch_next_pow2(size_t n, size_t init)
+{
+    if (n == 0)
+        return init;
+    n--;
+    n |= n >> 1;
+    n |= n >> 2;
+    n |= n >> 4;
+    n |= n >> 8;
+    n |= n >> 16;
+    if (sizeof(size_t) > 4)
+        n |= n >> 32;
+    n++;
+    return n;
 }
 
-void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr) {
-  size_t cap = pch_arr_capacity(da);
-  size_t total_size;
-  void *h;
+void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
+{
+    size_t cap = pch_arr_capacity(da);
+    size_t total_size;
+    void *h;
 
-  if (da != NULL && needed <= cap)
-    return da;
+    if (da != NULL && needed <= cap)
+        return da;
 
-  cap = pch_next_pow2(needed, PCH_INIT_CAP);
+    cap = pch_next_pow2(needed, PCH_INIT_CAP);
 
-  /* Calculate total size: Header + Data */
-  total_size = sizeof(pch_ds_hdr) + (cap * item_size);
+    /* Calculate total size: Header + Data */
+    total_size = sizeof(pch_ds_hdr) + (cap * item_size);
 
-  h = PCH_REALLOC(arena_ptr, da ? PCH_DS_HDR(da) : NULL, total_size);
-  assert(h != NULL && "No more ram for you");
+    h = PCH_REALLOC(arena_ptr, da ? PCH_DS_HDR(da) : NULL, total_size);
+    assert(h != NULL && "No more ram for you");
 
-  {
-    pch_ds_hdr *hdr = (pch_ds_hdr *)h;
-    hdr->capacity = cap;
-    if (!da) {
-      hdr->count = 0;
-      hdr->arena = arena_ptr;
-      hdr->type = PCH_TYPE_VECTOR;
+    {
+        pch_ds_hdr *hdr = (pch_ds_hdr *)h;
+        hdr->capacity = cap;
+        if (!da)
+        {
+            hdr->count = 0;
+            hdr->arena = arena_ptr;
+            hdr->type = PCH_TYPE_VECTOR;
+        }
+
+        return (void *)(hdr + 1);
+    }
+}
+
+void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr)
+{
+    pch_ds_hdr *new_hdr;
+    void *new_raw;
+    void *new_ptr;
+    pch_ds_hdr *old_ptr;
+    size_t old_cap;
+    size_t new_cap;
+    size_t count;
+    size_t head;
+    size_t first_part_count;
+    size_t total_bytes;
+
+    count = ptr != NULL ? pch_arr_count(ptr) : 0;
+    head = ptr != NULL ? pch_ring_head(ptr) : 0;
+    old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
+    old_ptr = ptr != NULL ? PCH_DS_HDR(ptr) : NULL;
+
+    if (needed <= old_cap && ptr != NULL)
+        return ptr;
+
+    new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
+
+    new_cap = (needed < PCH_RING_INIT_CAP) ? PCH_RING_INIT_CAP : needed;
+    new_cap = pch_next_pow2(new_cap, PCH_RING_INIT_CAP);
+
+    total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
+    new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
+    assert(new_raw != NULL && "No more ram for you");
+
+    new_hdr = (pch_ds_hdr *)new_raw;
+    new_hdr->arena = arena_ptr;
+    new_hdr->capacity = new_cap;
+    new_hdr->count = count;
+    new_hdr->type = PCH_TYPE_RING;
+
+    new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
+
+    if (count > 0)
+    {
+        first_part_count = old_cap - head;
+
+        if (first_part_count >= count)
+        {
+            memcpy(new_ptr, (char *)ptr + (head * item_size), count * item_size);
+        }
+        else
+        {
+            /* Data is wrapped around the end */
+            memcpy(new_ptr, (char *)ptr + (head * item_size), first_part_count * item_size);
+
+            /* Copy from physical start of old block to the tail */
+            memcpy((char *)new_ptr + (first_part_count * item_size), ptr, (count - first_part_count) * item_size);
+        }
     }
 
-    return (void *)(hdr + 1);
-  }
+    new_hdr->meta.ring.head = 0;
+    new_hdr->meta.ring.tail = count;
+
+    if (old_ptr)
+        PCH_FREE(arena_ptr, old_ptr);
+
+    return new_ptr;
 }
 
-void *pch_ring_grow(void *ptr, size_t item_size, size_t needed,
-                    void *arena_ptr) {
-  pch_ds_hdr *new_hdr;
-  void *new_raw;
-  void *new_ptr;
-  pch_ds_hdr *old_ptr;
-  size_t old_cap;
-  size_t new_cap;
-  size_t count;
-  size_t head;
-  size_t first_part_count;
-  size_t total_bytes;
+size_t pch_update_ring_head(void *ptr)
+{
+    size_t old_head = PCH_DS_HDR(ptr)->meta.ring.head;
+    PCH_DS_HDR(ptr)->meta.ring.head = ((pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr)));
+    return old_head;
+}
 
-  count = ptr != NULL ? pch_arr_count(ptr) : 0;
-  head = ptr != NULL ? pch_ring_head(ptr) : 0;
-  old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
-  old_ptr = ptr != NULL ? PCH_DS_HDR(ptr) : NULL;
+size_t pch_update_ring_tail(void *ptr)
+{
+    size_t old_tail = pch_ring_tail(ptr);
+    PCH_DS_HDR(ptr)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(ptr));
+    return old_tail;
+}
 
-  if (needed <= old_cap && ptr != NULL)
-    return ptr;
+pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, size_t start, size_t requested_len)
+{
+    pch_slice s;
 
-  new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
-
-  new_cap = (needed < PCH_RING_INIT_CAP) ? PCH_RING_INIT_CAP : needed;
-  new_cap = pch_next_pow2(new_cap, PCH_RING_INIT_CAP);
-
-  total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
-  new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
-  assert(new_raw != NULL && "No more ram for you");
-
-  new_hdr = (pch_ds_hdr *)new_raw;
-  new_hdr->arena = arena_ptr;
-  new_hdr->capacity = new_cap;
-  new_hdr->count = count;
-  new_hdr->type = PCH_TYPE_RING;
-
-  new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
-
-  if (count > 0) {
-    first_part_count = old_cap - head;
-
-    if (first_part_count >= count) {
-      memcpy(new_ptr, (char *)ptr + (head * item_size), count * item_size);
-    } else {
-      /* Data is wrapped around the end */
-      memcpy(new_ptr, (char *)ptr + (head * item_size),
-             first_part_count * item_size);
-
-      /* Copy from physical start of old block to the tail */
-      memcpy((char *)new_ptr + (first_part_count * item_size), ptr,
-             (count - first_part_count) * item_size);
+    if (start >= total_count)
+    {
+        s.items = NULL;
+        s.count = 0;
+        return s;
     }
-  }
 
-  new_hdr->meta.ring.head = 0;
-  new_hdr->meta.ring.tail = count;
+    if (start + requested_len > total_count || requested_len == PCH_MAX_IDX)
+    {
+        s.count = total_count - start;
+    }
+    else
+    {
+        s.count = requested_len;
+    }
 
-  if (old_ptr)
-    PCH_FREE(arena_ptr, old_ptr);
+    s.items = (void *)((char *)ptr + (start * item_size));
 
-  return new_ptr;
-}
-
-size_t pch_update_ring_head(void *ptr) {
-  size_t old_head = PCH_DS_HDR(ptr)->meta.ring.head;
-  PCH_DS_HDR(ptr)->meta.ring.head =
-      ((pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr)));
-  return old_head;
-}
-
-size_t pch_update_ring_tail(void *ptr) {
-  size_t old_tail = pch_ring_tail(ptr);
-  PCH_DS_HDR(ptr)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(ptr));
-  return old_tail;
-}
-
-pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size,
-                               size_t start, size_t requested_len) {
-  pch_slice s;
-
-  if (start >= total_count) {
-    s.items = NULL;
-    s.count = 0;
     return s;
-  }
-
-  if (start + requested_len > total_count || requested_len == PCH_MAX_IDX) {
-    s.count = total_count - start;
-  } else {
-    s.count = requested_len;
-  }
-
-  s.items = (void *)((char *)ptr + (start * item_size));
-
-  return s;
 }
 
-void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size,
-                       void *arena) {
-  /* Create a new dynamic array with the required capacity */
-  new_da = pch_ds_grow(new_da, item_size, s.count, arena);
-  memcpy(new_da, s.items, s.count * item_size);
-  PCH_DS_HDR(new_da)->count = s.count;
-  return new_da;
+void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena)
+{
+    /* Create a new dynamic array with the required capacity */
+    new_da = pch_ds_grow(new_da, item_size, s.count, arena);
+    memcpy(new_da, s.items, s.count * item_size);
+    PCH_DS_HDR(new_da)->count = s.count;
+    return new_da;
 }
 
-void *pch_da_clone(void *from, void *to, size_t item_size, void *arena) {
-  to = pch_ds_grow(to, item_size, pch_arr_count(from), arena);
-  memcpy(to, PCH_DS_HDR(from),
-         sizeof(pch_ds_hdr) + pch_arr_count(from) * item_size);
+void *pch_da_clone(void *from, void *to, size_t item_size, void *arena)
+{
+    to = pch_ds_grow(to, item_size, pch_arr_count(from), arena);
+    memcpy(to, PCH_DS_HDR(from), sizeof(pch_ds_hdr) + pch_arr_count(from) * item_size);
 
-  to = (pch_ds_hdr *)to + 1;
+    to = (pch_ds_hdr *)to + 1;
 
-  return to;
+    return to;
 }
 
 /* Map Stuff starts here */
@@ -546,40 +560,47 @@ void *pch_da_clone(void *from, void *to, size_t item_size, void *arena) {
 #define PCH_FNV_OFFSET 2166136261U
 #define PCH_FNV_PRIME 16777619U
 
-static size_t pch_hash_string(const char *str) {
-  size_t hash = PCH_FNV_OFFSET;
+static size_t pch_hash_string(const char *str)
+{
+    size_t hash = PCH_FNV_OFFSET;
 
-  while (*str) {
-    hash ^= (size_t)(*str++);
-    hash *= PCH_FNV_PRIME;
-  }
+    while (*str)
+    {
+        hash ^= (size_t)(*str++);
+        hash *= PCH_FNV_PRIME;
+    }
 
-  return (hash == 0) ? 1 : hash;
+    return (hash == 0) ? 1 : hash;
 }
 
-static size_t pch_hash_bytes(const void *ptr, size_t len) {
-  const unsigned char *p = (const unsigned char *)ptr;
-  size_t hash = PCH_FNV_OFFSET;
-  size_t i;
+static size_t pch_hash_bytes(const void *ptr, size_t len)
+{
+    const unsigned char *p = (const unsigned char *)ptr;
+    size_t hash = PCH_FNV_OFFSET;
+    size_t i;
 
-  for (i = 0; i < len; ++i) {
-    hash ^= (size_t)p[i];
-    hash *= PCH_FNV_PRIME;
-  }
-  return (hash == 0) ? 1 : hash;
+    for (i = 0; i < len; ++i)
+    {
+        hash ^= (size_t)p[i];
+        hash *= PCH_FNV_PRIME;
+    }
+    return (hash == 0) ? 1 : hash;
 }
 
-static int pch_is_key_equal(void *da, const void *key, size_t item_size,
-                            size_t keysize, int mode, int index) {
-  void *entry = (char *)da + (item_size * index);
+static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t keysize, int mode, int index)
+{
+    void *entry = (char *)da + (item_size * index);
 
-  if (mode >= PCH_MAP_STRING_MODE) {
-    const char *search_key = (const char *)key;
-    const char *entry_key = *(const char **)entry;
-    return (entry_key && search_key) ? (strcmp(search_key, entry_key) == 0) : 0;
-  } else {
-    return memcmp(key, entry, keysize) == 0;
-  }
+    if (mode >= PCH_MAP_STRING_MODE)
+    {
+        const char *search_key = (const char *)key;
+        const char *entry_key = *(const char **)entry;
+        return (entry_key && search_key) ? (strcmp(search_key, entry_key) == 0) : 0;
+    }
+    else
+    {
+        return memcmp(key, entry, keysize) == 0;
+    }
 }
 
 // static int pch_is_key_equal(void *a, void *key, size_t elemsize, size_t
@@ -591,48 +612,51 @@ static int pch_is_key_equal(void *da, const void *key, size_t item_size,
 //     return 0 == memcmp(key, (char *)a + elemsize * i, keysize);
 // }
 
-static size_t pch_hash_fn(const void *ptr, size_t keysize, int mode) {
-  if (mode >= PCH_MAP_STRING_MODE)
-    return pch_hash_string(*(char **)ptr);
-  else
-    return pch_hash_bytes(ptr, keysize);
+static size_t pch_hash_fn(const void *ptr, size_t keysize, int mode)
+{
+    if (mode >= PCH_MAP_STRING_MODE)
+        return pch_hash_string(*(char **)ptr);
+    else
+        return pch_hash_bytes(ptr, keysize);
 }
 
-static void pch_map_rehash(void *new_da, void *old_da, size_t item_size,
-                           size_t keysize, int mode) {
-  pch_ds_hdr *new_h, *old_h;
-  pch_map_slot *new_slots;
-  size_t new_mask, i, h, idx;
-  void *old_entry;
+static void pch_map_rehash(void *new_da, void *old_da, size_t item_size, size_t keysize, int mode)
+{
+    pch_ds_hdr *new_h, *old_h;
+    pch_map_slot *new_slots;
+    size_t new_mask, i, h, idx;
+    void *old_entry;
 
-  new_h = PCH_DS_HDR(new_da);
-  old_h = PCH_DS_HDR(old_da);
+    new_h = PCH_DS_HDR(new_da);
+    old_h = PCH_DS_HDR(old_da);
 
-  /* Sparse array lives at the end: Header + Dense[Capacity] */
-  new_slots = (pch_map_slot *)((char *)new_da + (new_h->capacity * item_size));
-  new_mask = (new_h->capacity * 2) - 1;
+    /* Sparse array lives at the end: Header + Dense[Capacity] */
+    new_slots = (pch_map_slot *)((char *)new_da + (new_h->capacity * item_size));
+    new_mask = (new_h->capacity * 2) - 1;
 
-  for (i = 0; i < old_h->count; ++i) {
-    old_entry = (char *)old_da + (i * item_size);
+    for (i = 0; i < old_h->count; ++i)
+    {
+        old_entry = (char *)old_da + (i * item_size);
 
-    /* 1. Calculate hash of the key (Assumed to be at start of struct) */
-    h = pch_hash_fn(old_entry, keysize, mode);
-    idx = h & new_mask;
+        /* 1. Calculate hash of the key (Assumed to be at start of struct) */
+        h = pch_hash_fn(old_entry, keysize, mode);
+        idx = h & new_mask;
 
-    /* 2. Linear probe for an empty slot in the new sparse array */
-    while (new_slots[idx].hash != 0) {
-      idx = (idx + 1) & new_mask;
+        /* 2. Linear probe for an empty slot in the new sparse array */
+        while (new_slots[idx].hash != 0)
+        {
+            idx = (idx + 1) & new_mask;
+        }
+
+        /* 3. Link sparse slot to dense index */
+        new_slots[idx].hash = h;
+        new_slots[idx].index = (int)i;
+
+        /* 4. Copy data to new dense location */
+        memcpy((char *)new_da + (i * item_size), old_entry, item_size);
     }
 
-    /* 3. Link sparse slot to dense index */
-    new_slots[idx].hash = h;
-    new_slots[idx].index = (int)i;
-
-    /* 4. Copy data to new dense location */
-    memcpy((char *)new_da + (i * item_size), old_entry, item_size);
-  }
-
-  new_h->count = old_h->count;
+    new_h->count = old_h->count;
 }
 
 // static void *pch_map_grow(void *da, size_t isize, size_t ksize, int str,
@@ -676,127 +700,126 @@ static void pch_map_rehash(void *new_da, void *old_da, size_t item_size,
 //   return nda;
 // }
 
-void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize,
-                   int mode, void *arena) {
-  pch_ds_hdr *old_h = ptr ? PCH_DS_HDR(ptr) : NULL;
-  size_t new_cap;
-  size_t num_buckets;
-  size_t dense_size;
-  size_t sparse_size;
-  size_t total_size;
-  void *new_raw;
-  pch_ds_hdr *new_h;
-  void *new_da;
-  pch_map_slot *new_buckets;
-  size_t i;
+void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena)
+{
+    pch_ds_hdr *old_h = ptr ? PCH_DS_HDR(ptr) : NULL;
+    size_t new_cap;
+    size_t num_buckets;
+    size_t dense_size;
+    size_t sparse_size;
+    size_t total_size;
+    void *new_raw;
+    pch_ds_hdr *new_h;
+    void *new_da;
+    pch_map_slot *new_buckets;
 
-  new_cap = (needed < PCH_MAP_INIT_CAP) ? PCH_MAP_INIT_CAP : needed;
-  new_cap = pch_next_pow2(new_cap, PCH_MAP_INIT_CAP);
+    new_cap = (needed < PCH_MAP_INIT_CAP) ? PCH_MAP_INIT_CAP : needed;
+    new_cap = pch_next_pow2(new_cap, PCH_MAP_INIT_CAP);
 
-  num_buckets = new_cap * 2;
+    num_buckets = new_cap * 2;
 
-  /* 2. Calculate Total Size: Header + Dense + Sparse */
-  dense_size = new_cap * item_size;
-  sparse_size = num_buckets * sizeof(pch_map_slot);
-  total_size = sizeof(pch_ds_hdr) + dense_size + sparse_size;
+    /* 2. Calculate Total Size: Header + Dense + Sparse */
+    dense_size = new_cap * item_size;
+    sparse_size = num_buckets * sizeof(pch_map_slot);
+    total_size = sizeof(pch_ds_hdr) + dense_size + sparse_size;
 
-  /* 3. Allocation */
-  new_raw = PCH_REALLOC(arena, NULL, total_size);
-  new_h = (pch_ds_hdr *)new_raw;
+    /* 3. Allocation */
+    new_raw = PCH_REALLOC(arena, NULL, total_size);
+    new_h = (pch_ds_hdr *)new_raw;
 
-  new_h->arena = arena;
-  new_h->capacity = new_cap;
-  new_h->count = 0; /* Will be incremented during rehash */
-  new_h->type = PCH_TYPE_MAP;
-  new_h->meta.map.buckets_offset = dense_size;
-  new_h->meta.map.factor = PCH_MAP_INITIAL_FACTOR;
-  new_h->meta.map.current = -1;
+    new_h->arena = arena;
+    new_h->capacity = new_cap;
+    new_h->count = 0; /* Will be incremented during rehash */
+    new_h->type = PCH_TYPE_MAP;
+    new_h->meta.map.buckets_offset = dense_size;
+    new_h->meta.map.factor = PCH_MAP_INITIAL_FACTOR;
+    new_h->meta.map.current = -1;
 
-  new_da = (void *)(new_h + 1);
-  new_buckets = (pch_map_slot *)((char *)new_da + dense_size);
+    new_da = (void *)(new_h + 1);
+    new_buckets = (pch_map_slot *)((char *)new_da + dense_size);
 
-  /* 4. Initialize Buckets to -1 */
-  for (i = 0; i < num_buckets; i++) {
-    new_buckets[i].hash = 0;
-    new_buckets[i].index = -1;
-  }
+    /* 4. Initialize hashes to 0 */
+    memset(new_buckets, 0, num_buckets * sizeof(pch_map_slot));
 
-  /* 5. Rehash if old data exists */
-  if (ptr) {
-    /* We must iterate through the OLD dense array and
-       insert them into the NEW sparse buckets. */
-    pch_map_rehash(new_da, ptr, item_size, keysize, mode);
-    PCH_FREE(arena, old_h);
-  }
+    /* 5. Rehash if old data exists */
+    if (ptr)
+    {
+        /* We must iterate through the OLD dense array and
+           insert them into the NEW sparse buckets. */
+        pch_map_rehash(new_da, ptr, item_size, keysize, mode);
+        PCH_FREE(arena, old_h);
+    }
 
-  return new_da;
+    return new_da;
 }
 
-void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize,
-                  int mode) {
-  pch_ds_hdr *h;
-  pch_map_slot *slots;
-  size_t hash, mask, idx;
+void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode)
+{
+    pch_ds_hdr *h;
+    pch_map_slot *slots;
+    size_t hash, mask, idx;
 
-  if (!da)
+    if (!da)
+        return;
+
+    h = PCH_DS_HDR(da);
+    slots = PCH_MAP_SLOTS(da);
+    mask = (h->capacity * 2) - 1;
+
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    idx = hash & mask;
+
+    while (slots[idx].hash != 0)
+    {
+        if (slots[idx].hash == hash)
+        {
+            if (pch_is_key_equal(da, key, item_size, keysize, mode, slots[idx].index))
+            {
+                // printf("found at index %d\n", slots[idx].index);
+                pch_map_current(da) = slots[idx].index;
+                return;
+            }
+        }
+        idx = (idx + 1) & mask;
+    }
+    pch_map_current(da) = (-1);
     return;
-
-  h = PCH_DS_HDR(da);
-  slots = PCH_MAP_SLOTS(da);
-  mask = (h->capacity * 2) - 1;
-
-  hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key)
-                                       : pch_hash_bytes(key, keysize);
-  idx = hash & mask;
-
-  while (slots[idx].hash != 0) {
-    if (slots[idx].hash == hash) {
-      if (pch_is_key_equal(da, key, item_size, keysize, mode,
-                           slots[idx].index)) {
-
-        printf("found at indext %d\n", slots[idx].index);
-        pch_map_current(da) = slots[idx].index;
-        return;
-      }
-    }
-    idx = (idx + 1) & mask;
-  }
-  pch_map_current(da) = (-1);
 }
 
-void pch_map_put_impl(void *da, const void *key, size_t item_size,
-                      size_t keysize, int mode) {
-  pch_ds_hdr *h;
-  pch_map_slot *slots;
-  size_t hash, mask, idx;
+void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysize, int mode)
+{
+    pch_ds_hdr *h;
+    pch_map_slot *slots;
+    size_t hash, mask, idx;
 
-  h = PCH_DS_HDR(da);
-  slots = PCH_MAP_SLOTS(da);
-  mask = (h->capacity * 2) - 1;
+    h = PCH_DS_HDR(da);
+    slots = PCH_MAP_SLOTS(da);
+    mask = (h->capacity * 2) - 1;
 
-  hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key)
-                                       : pch_hash_bytes(key, keysize);
-  idx = hash & mask;
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    idx = hash & mask;
 
-  /* 2. The Single-Pass Probe */
-  while (slots[idx].hash != 0) {
-    /* Check if key already exists to update it */
-    if (slots[idx].hash == hash) {
-      if (pch_is_key_equal(da, key, item_size, keysize, mode,
-                           slots[idx].index)) {
-        pch_map_current(da) = slots[idx].index;
-        return;
-      }
+    /* 2. The Single-Pass Probe */
+    while (slots[idx].hash != 0)
+    {
+        /* Check if key already exists to update it */
+        if (slots[idx].hash == hash)
+        {
+            if (pch_is_key_equal(da, key, item_size, keysize, mode, slots[idx].index))
+            {
+                pch_map_current(da) = slots[idx].index;
+                return;
+            }
+        }
+        idx = (idx + 1) & mask;
     }
-    idx = (idx + 1) & mask;
-  }
 
-  /* 3. If we are here, we found an empty slot (slots[idx].hash == 0) */
-  slots[idx].hash = hash;
-  slots[idx].index = (int)h->count;
-  pch_map_current(da) = (int)h->count;
-  h->count++;
-  return;
+    /* 3. If we are here, we found an empty slot (slots[idx].hash == 0) */
+    slots[idx].hash = hash;
+    slots[idx].index = (int)h->count;
+    pch_map_current(da) = (int)h->count;
+    h->count++;
+    return;
 }
 
 #endif /* PCH_IMPLEMENTATION */
