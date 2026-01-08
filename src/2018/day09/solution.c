@@ -70,7 +70,9 @@ int solve_part1(FILE *file) {
 
   players_arr = arena_calloc(&arena, players, sizeof(int), sizeof(void *));
   for (i = 0; last_marble_score <= last_marble_worth; i++) {
+    
     if (last_marble_score == 0) {
+      
       last_marble_score++;
       marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
       marbles->next = marble;
@@ -79,7 +81,9 @@ int solve_part1(FILE *file) {
       marble->next = marbles;
       marble->previous = marbles;
       marbles = marble;
+    
     } else if ((last_marble_score + 1) % 23 == 0) {
+      
       for (j = 0; j < 7; j++) {
         marbles = marbles->previous;
       }
@@ -96,12 +100,14 @@ int solve_part1(FILE *file) {
       if (players_arr[i % players] > max_score) {
         max_score = players_arr[i % players];
       }
+
       last_marble_score += 1;
     } else {
+      
       last_marble_score++;
+      
       marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
       marbles = marbles->next;
-
       marble->previous = marbles;
       marble->next = marbles->next;
       marble->value = last_marble_score;
@@ -210,8 +216,7 @@ int main(int argc, char **argv) {
     filename = argv[1];
   } else {
     /* Default to input.txt in the same directory as this solution */
-    filename =
-        "/Users/alfonso.alvarez/github/ponchoalv/aocc/src/2018/day09/input.txt";
+    filename = "input.txt";
   }
 
   /* Open input file */

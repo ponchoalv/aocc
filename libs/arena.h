@@ -35,7 +35,8 @@ void arena_destroy(Arena *self);
 
 static const long mega_byte = 1 << 20;
 
-#endif
+#endif /* ARENA_H */
+
 #ifdef ARENA_IMPLEMENTATION
 /**
  * @brief Create a new arena
@@ -200,4 +201,4 @@ void arena_destroy(Arena *self) { free(self->data); }
 const char *__asan_default_options() { return "detect_leaks=0"; }
 #endif
 
-#endif
+#endif /* ARENA_IMPLEMENTATION */
