@@ -77,6 +77,7 @@ int main(void) {
   Point p = {0};
   Point p2 = {0};
   int x = 0, y = 0;
+  char *something = NULL;
   // Numbers ring = NULL;
   int val;
 
@@ -137,9 +138,11 @@ int main(void) {
   shput(mapstr, "hola", 1);
   shput(mapstr, "hola", 3);
   shput(mapstr, "chau", 5);
+  something = strdup("hola");
 
   printf("value in hola p %d\n", shget(mapstr, "hola"));
   printf("value in chaus p %d\n", shget(mapstr, "chau"));
+  printf("value in chaus p %d\n", shget(mapstr, something));
 
   p.x = 2;
   p.y = 5;

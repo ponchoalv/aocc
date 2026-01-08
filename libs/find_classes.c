@@ -47,21 +47,23 @@ int main(int argc, char **argv) {
   shinit(unique, &arena);
 
   parse_dirs(".", &includes, argv[1], len, ignores, ignores_len);
-
-  printf("match: %zu\nall matchs:\n", arrlen(includes));
-
+  printf("total matched: %zu\nLines:\n", arrlen(includes));
   for (i = 0; i < arrlen(includes); i++) {
     shput(unique, includes[i], 4);
     printf("%s", includes[i]);
   }
 
-  printf("------------\nunique entries: %zu\nall uniques: \n", arrlen(unique));
+  printf("\n------------\n\nunique entries: %zu\nall uniques: \n",
+         arrlen(unique));
   for (i = 0; i < arrlen(unique); i++) {
     printf("%s", unique[i].key);
   }
+
+  printf("\n------------\n\n");
+  printf("total matched: %zu\n", arrlen(includes));
   printf("unique entries: %zu\n", arrlen(unique));
 
-  // free the strdups
+  /* free resrouces */
   for (i = 0; i < arrlen(includes); i++) {
     free(includes[i]);
   }
