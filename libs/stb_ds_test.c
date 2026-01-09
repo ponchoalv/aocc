@@ -144,6 +144,16 @@ int main(void)
         printf("value in p2 %d\n", val);
     }
 
+    mclear(map);
+    if ((val = bhget(map, p2)) && mfok(map))
+    {
+        printf("value in p2 %d\n", val);
+    }
+    else
+    {
+        printf("not found\n");
+    }
+
     shinit(mapstr, &arena);
 
     shput(mapstr, "hola", 1);
@@ -154,6 +164,30 @@ int main(void)
     printf("value in hola p %d\n", shget(mapstr, "hola"));
     printf("value in chaus p %d\n", shget(mapstr, "chau"));
     printf("value in chaus p %d\n", shget(mapstr, something));
+
+    mclear(mapstr);
+    printf("the map len is %zu\n", mlen(mapstr));
+    if ((val = shget(mapstr, "hola")) && mfok(mapstr))
+    {
+        printf("value in hola p %d\n", val);
+    }
+    else
+    {
+        printf("not found\n");
+    }
+
+    shput(mapstr, "hola", 23);
+    if ((val = shget(mapstr, "hola")) && mfok(mapstr))
+    {
+        printf("value in hola p %d\n", val);
+    }
+    else
+    {
+        printf("not found\n");
+    }
+
+    // printf("value in chaus p %d\n", shget(mapstr, "chau"));
+    // printf("value in chaus p %d\n", shget(mapstr, something));
 
     p.x = 2;
     p.y = 5;

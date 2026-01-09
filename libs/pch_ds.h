@@ -99,7 +99,8 @@ and a free (if you don't care about freeing within the arena you could pass
 #define bhdel pch_bhdel
 #define shdel pch_shdel
 #define mlen pch_mlen
-#define msetcap pch_msetcap
+#define bhsetcap pch_bhsetcap
+#define shsetcap pch_shsetcap
 #define mclear pch_mclear
 #define mfok pch_ok
 
@@ -344,12 +345,13 @@ typedef struct
 /* Binary Get: k is passed by address */
 #define pch_bhget(da, k)                                                                                               \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), ((da)[pch_map_current(da)].value)))
+     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
+      (pch_map_current(da) > -1 ? (da)[pch_map_current(da)].value : (da)[(0)].value)))
 
 #define pch_bhgetp(da, k)                                                                                              \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
-      (&((da)[pch_map_current(da)].value))))
+      (&(pch_map_current(da) > -1 ? (da)[pch_map_current(da)].value : (da)[(0)].value))))
 
 /* String Get: k is the char* */
 #define pch_shget(da, k)                                                                                               \
@@ -374,16 +376,23 @@ typedef struct
 
 #define pch_mlen(da) (pch_arr_count(da))
 
-#define pch_msetcap(da, len)                                                                                           \
+#define pch_bhsetcap(da, len)                                                                                          \
     (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_BINARY_MODE),                  \
               (pch_arr_arena(da))))
 
-// #define bhdel pch_bhdel
-// #define shdel pch_shdel
+#define pch_shsetcap(da, len)                                                                                          \
+    (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_STRING_MODE),                  \
+              (pch_arr_arena(da))))
+
+#define pch_mclear(da) ((da) = (pch_map_clear(da)))
+
+#define pch_bhdel(da, key) ()
+#define pch_shdel(da, key) ()
 
 static size_t pch_next_pow2(size_t n, size_t init);
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr);
 void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr);
+void *pch_map_clear(void *da);
 size_t pch_update_ring_head(void *ptr);
 size_t pch_update_ring_tail(void *ptr);
 pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, size_t start, size_t requested_len);
@@ -790,6 +799,22 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
     pch_map_current(da) = (int)h->count;
     h->count++;
     return;
+}
+
+void *pch_map_clear(void *da)
+{
+    pch_map_slot *slots;
+
+    if (!da)
+    {
+        return da;
+    }
+
+    slots = PCH_MAP_SLOTS(da);
+    PCH_DS_HDR(da)->count = 0;
+    memset(slots, 0, PCH_DS_HDR(da)->capacity * 2 * sizeof(pch_map_slot));
+
+    return da;
 }
 
 #endif /* PCH_IMPLEMENTATION */
