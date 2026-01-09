@@ -320,13 +320,13 @@ typedef struct
 // #define mclear pch_mclear
 
 /* Helper macros to access to buckets, check if growth is needed, etc */
-#define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_BINARY), (arena)))
+#define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_BINARY_MODE), (arena)))
 
 #define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_STRING_MODE), (arena)))
 
 #define pch_bhput(da, k, v)                                                                                            \
-    ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_BINARY), pch_arr_arena(da))),                                \
-     (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)), (PCH_MAP_MODE_BINARY))),                                \
+    ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_BINARY_MODE), pch_arr_arena(da))),                                \
+     (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)), (PCH_MAP_BINARY_MODE))),                                \
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
 #define pch_shput(da, k, v)                                                                                            \
@@ -341,11 +341,11 @@ typedef struct
 
 /* Binary Get: k is passed by address */
 #define pch_bhget(da, k)                                                                                               \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), ((da)[pch_map_current(da)].value)))
 
 #define pch_bhgetp(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
       (&((da)[pch_map_current(da)].value))))
 
@@ -361,7 +361,7 @@ typedef struct
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
 #define pch_bhgeti(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_MODE_BINARY), (pch_arr_arena(da))),                              \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)), pch_map_current(da)))
 
 #define pch_shgeti(da, k)                                                                                              \
@@ -373,7 +373,7 @@ typedef struct
 #define pch_mlen(da) (pch_arr_count(da))
 
 #define pch_msetcap(da, len)                                                                                           \
-    (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_MODE_BINARY),                  \
+    (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_BINARY_MODE),                  \
               (pch_arr_arena(da))))
 
 // #define bhdel pch_bhdel
