@@ -226,13 +226,7 @@ typedef struct
 
 #define pch_arrpop(da) (da)[(assert(pch_arr_count(da) > 0), --PCH_DS_HDR(da)->count)]
 
-#define pch_arrdelui(da, idx)                                                                                          \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        size_t j = (idx);                                                                                              \
-        assert(j < pch_arr_count(da));                                                                                 \
-        (da)[j] = (da)[--PCH_DS_HDR(da)->count];                                                                       \
-    } while (0)
+#define pch_arrdelui(da, idx) (assert((idx) < pch_arr_count(da)), (da)[(idx)] = (da)[--PCH_DS_HDR(da)->count])
 
 #define pch_arrinsn(da, idx, len)                                                                                      \
     (assert((idx) < pch_arr_count(da)), pch_arrmres((da), pch_arr_count(da) + (len), pch_arr_arena(da)),               \
@@ -384,15 +378,17 @@ typedef struct
     (pch_mres((da), ((pch_arr_count(da) > (len)) ? pch_arr_count(da) : (len)), (PCH_MAP_STRING_MODE),                  \
               (pch_arr_arena(da))))
 
-#define pch_mclear(da) ((da) = (pch_map_clear(da)))
+#define pch_mclear(da) ((da) = (pch_map_clear((da))))
 
-#define pch_bhdel(da, key) ()
-#define pch_shdel(da, key) ()
+#define pch_bhdel(da, key) (pch_map_del((da), sizeof(*(da)), (key), sizeof((key)), (PCH_MAP_BINARY_MODE)))
+
+#define pch_shdel(da, key) (pch_map_del((da), sizeof(*(da)), (key), sizeof((key)), (PCH_MAP_STRING_MODE)))
 
 static size_t pch_next_pow2(size_t n, size_t init);
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr);
 void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr);
 void *pch_map_clear(void *da);
+int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int mode);
 size_t pch_update_ring_head(void *ptr);
 size_t pch_update_ring_tail(void *ptr);
 pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, size_t start, size_t requested_len);
@@ -815,6 +811,68 @@ void *pch_map_clear(void *da)
     memset(slots, 0, PCH_DS_HDR(da)->capacity * 2 * sizeof(pch_map_slot));
 
     return da;
+}
+
+int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int mode)
+{
+    pch_ds_hdr *h;
+    pch_map_slot *slots;
+    size_t hash, mask, idx;
+    int final_index = (int)pch_arr_count(da) - 1;
+    int i = -1;
+
+    h = PCH_DS_HDR(da);
+    slots = PCH_MAP_SLOTS(da);
+    mask = (h->capacity * 2) - 1;
+
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    idx = hash & mask;
+
+    while (slots[idx].hash != 0)
+    {
+        if (slots[idx].hash == hash)
+        {
+            if (pch_is_key_equal(da, key, item_size, keysize, mode, slots[idx].index))
+            {
+                i = slots[idx].index;
+                slots[idx].index = -1;
+                slots[idx].hash = 0;
+                break;
+            }
+        }
+        idx = (idx + 1) & mask;
+    }
+
+    if (i == -1)
+    {
+        return 0;
+    }
+
+    memmove((char *)da + item_size * i, (char *)da + item_size * final_index, item_size);
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string(*(char **)((char *)da + item_size * i))
+                                         : pch_hash_bytes((char *)da + item_size * i, keysize);
+    idx = hash & mask;
+
+    while (slots[idx].hash != 0)
+    {
+        if (slots[idx].hash == hash)
+        {
+            if ((mode >= PCH_MAP_STRING_MODE)
+                    ? pch_is_key_equal(da, *(char **)(char *)da + item_size * i, item_size, keysize, mode,
+                                       slots[idx].index)
+                    : pch_is_key_equal(da, (char *)da + item_size * i, item_size, keysize, mode, slots[idx].index))
+            {
+                i = slots[idx].index;
+                slots[idx].index = i;
+                slots[idx].hash = hash;
+                h->count--;
+                return 1;
+            }
+        }
+        idx = (idx + 1) & mask;
+    }
+    /* Shouldn't be reach */
+    return 0;
 }
 
 #endif /* PCH_IMPLEMENTATION */

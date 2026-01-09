@@ -186,6 +186,20 @@ int main(void)
         printf("not found\n");
     }
 
+    shput(mapstr, "chau", 2223);
+    val = shdel(mapstr, "hola");
+
+    if (val)
+    {
+        printf("key hola was removed from the map\n");
+        printf("now the map len is %zu\n", mlen(mapstr));
+    }
+    else
+    {
+        printf("failed to removed the key\n");
+        printf("now the map len is %zu\n", mlen(mapstr));
+    }
+
     // printf("value in chaus p %d\n", shget(mapstr, "chau"));
     // printf("value in chaus p %d\n", shget(mapstr, something));
 
