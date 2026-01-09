@@ -128,8 +128,6 @@ and a free (if you don't care about freeing within the arena you could pass
 
 #define PCH_MAP_BINARY_MODE 0
 #define PCH_MAP_STRING_MODE 1
-#define PCH_MAP_MODE_BINARY 0
-#define PCH_MAP_MODE_STRING 1
 
 #if defined(PCH_REALLOC) && !defined(PCH_FREE) || !defined(PCH_REALLOC) && defined(PCH_FREE)
 #error "You must define both PCH_REALLOC and PCH_FREE, or neither."
@@ -324,7 +322,7 @@ typedef struct
 /* Helper macros to access to buckets, check if growth is needed, etc */
 #define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_BINARY), (arena)))
 
-#define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_MODE_STRING), (arena)))
+#define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_STRING_MODE), (arena)))
 
 #define pch_bhput(da, k, v)                                                                                            \
     ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_BINARY), pch_arr_arena(da))),                                \
@@ -332,8 +330,8 @@ typedef struct
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
 #define pch_shput(da, k, v)                                                                                            \
-    (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_MODE_STRING), pch_arr_arena(da)),                                  \
-     pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)), (PCH_MAP_MODE_STRING)),                                   \
+    (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_STRING_MODE), pch_arr_arena(da)),                                  \
+     pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)), (PCH_MAP_STRING_MODE)),                                   \
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
 #define pch_mres(da, len, mode, arena)                                                                                 \
@@ -380,6 +378,18 @@ typedef struct
 
 // #define bhdel pch_bhdel
 // #define shdel pch_shdel
+
+static size_t pch_next_pow2(size_t n, size_t init);
+void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr);
+void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr);
+size_t pch_update_ring_head(void *ptr);
+size_t pch_update_ring_tail(void *ptr);
+pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, size_t start, size_t requested_len);
+void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena);
+void *pch_da_clone(void *from, void *to, size_t item_size, void *arena);
+void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena);
+void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode);
+void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysize, int mode);
 
 #endif /* INCLUDE_PCH_DS_H_ */
 
@@ -595,22 +605,13 @@ static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t 
     {
         const char *search_key = (const char *)key;
         const char *entry_key = *(const char **)entry;
-        return 0 == (entry_key && search_key) ? (strcmp(search_key, entry_key)) : 0;
+        return (entry_key && search_key) ? 0 == (strcmp(search_key, entry_key)) : 0;
     }
     else
     {
         return 0 == memcmp(key, entry, keysize);
     }
 }
-
-// static int pch_is_key_equal(void *a, void *key, size_t elemsize, size_t
-// keysize,
-//                             int mode, size_t i) {
-//   if (mode >= PCH_MAP_STRING_MODE)
-//     return 0 == strcmp((char *)key, *(char **)((char *)a + elemsize * i));
-//   else
-//     return 0 == memcmp(key, (char *)a + elemsize * i, keysize);
-// }
 
 static size_t pch_hash_fn(const void *ptr, size_t keysize, int mode)
 {
@@ -636,8 +637,8 @@ static void pch_map_rehash(void *da, size_t item_size, size_t keysize, int mode)
     /* 4. Initialize hashes to 0 */
     memset(slots, 0, (pch_arr_capacity(da) * 2) * sizeof(pch_map_slot));
 
-    printf("count is %zu\n", da_h->count);
-    printf("capacity is %zu\n", da_h->capacity);
+    // printf("count is %zu\n", da_h->count);
+    // printf("capacity is %zu\n", da_h->capacity);
     for (i = 0; i < da_h->count; ++i)
     {
         entry = (char *)da + (i * item_size);
@@ -691,6 +692,7 @@ void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, i
 
     current_h->capacity = new_cap;
     current_h->meta.map.buckets_offset = dense_size;
+    current_h->meta.map.current = -1;
 
     /* 5. Rehash if old data exists */
     if (ptr)

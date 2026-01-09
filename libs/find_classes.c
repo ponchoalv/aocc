@@ -55,8 +55,9 @@ int main(int argc, char **argv)
     printf("total matched: %zu\nLines:\n", arrlen(includes));
     for (i = 0; i < arrlen(includes); i++)
     {
-        if ((match = pch_shgetp(unique, includes[i])) && mfok(unique))
+        if ((match = shgetp(unique, includes[i])) && mfok(unique))
         {
+            printf("matched %d\n", *match);
             *match = *match + 1;
         }
         else
@@ -82,6 +83,8 @@ int main(int argc, char **argv)
         free(includes[i]);
     }
 
+    // arrfree(unique);
+    // arrfree(includes);
     arena_destroy(&arena);
     return 0;
 }
@@ -177,6 +180,6 @@ void parse_dirs(const char *path, char ***includes, const char *pattern, size_t 
         free(line);
     if (fd)
         fclose(fd);
-
+    // arrfree(paths);
     arena_destroy(&ringArena);
 }
