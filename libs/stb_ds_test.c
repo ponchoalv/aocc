@@ -81,14 +81,14 @@ int main(void)
     Point p2 = {0};
     int x = 0, y = 0;
     char *something = NULL;
-    // Numbers ring = NULL;
+    Numbers ring = NULL;
     int val;
 
     size_t i = 0;
     pch_slice slice;
 
     arrinit(strarr, &arena);
-    // rinit(ring, &arena);
+    rinit(ring, &arena);
     arrsetcap(strarr, 2048);
     arrsetcap(ps, 100);
 
@@ -175,152 +175,123 @@ int main(void)
     //          map[i].value);
     // }
 
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    val = renq(ring, 1);
+    printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val, rlen(ring));
+    val = renq(ring, 2);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    val = renq(ring, 3);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    val = renq(ring, 4);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
+    printf("rhead is %zu\n", rhead(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    renq(ring, 1);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 2);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 3);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 4);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
+    rsetcap(ring, 128);
+    printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
+    printf("rhead is %zu\n", rhead(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    renq(ring, 8);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 9);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 5);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 6);
+    printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
+    renq(ring, 7);
+
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    // val = rdeq(ring);
+    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
     // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // val = renq(ring, 1);
-    // printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // val = renq(ring, 2);
-    // printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // val = renq(ring, 3);
-    // printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // val = renq(ring, 4);
-    // printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
-    // printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
-    // printf("rhead is %zu\n", rhead(ring));
     // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
-    // renq(ring, 1);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 2);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 3);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 4);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
-    // printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
-    // // rsetcap(ring, 128);
-    // printf("is ring full? %s\n", rfull(ring) ? "true" : "false");
-    // printf("rhead is %zu\n", rhead(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // // val = rdeq(ring);
-    // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring),
-    // val,
-    // //        rlen(ring));
-    // // val = rdeq(ring);
-    // // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring),
-    // val,
-    // //        rlen(ring));
-    // renq(ring, 8);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 9);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 5);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 6);
-    // printf("tail is %zu and len is %zu\n", rtail(ring), rlen(ring));
-    // renq(ring, 7);
+    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
 
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
 
-    // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    val = renq(ring, 1);
+    printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val, rlen(ring));
+    val = renq(ring, 2);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    val = renq(ring, 3);
+    printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
 
-    // val = renq(ring, 1);
-    // printf("tail is %zu with value %d and len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // val = renq(ring, 2);
-    // printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
-    // val = renq(ring, 3);
-    // printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val,
-    //        rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
+    val = rdeq(ring);
+    printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val, rlen(ring));
 
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
-    // val = rdeq(ring);
-    // printf("rhead is %zu and val is %d and len is %zu\n", rhead(ring), val,
-    //        rlen(ring));
+    printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
+    for (i = 0; i < 512; i++)
+    {
+        val = renq(ring, i);
+        printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    }
 
-    // printf("is ring empty? %s\n", rempty(ring) ? "true" : "false");
-    // for (i = 0; i < 512; i++) {
-    //   val = renq(ring, i);
-    //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring),
-    //   val,
-    //          rlen(ring));
-    // }
+    for (i = 0; i < 256; i++)
+    {
+        val = rdeq(ring);
+        printf("head is %zu and with value %d len is %zu\n", rhead(ring), val, rlen(ring));
+    }
 
-    // for (i = 0; i < 256; i++) {
-    //   val = rdeq(ring);
-    //   printf("head is %zu and with value %d len is %zu\n", rhead(ring),
-    //   val,
-    //          rlen(ring));
-    // }
+    rclear(ring);
 
-    // rclear(ring);
+    for (i = 6000; i < 6512; i++)
+    {
+        val = renq(ring, i);
+        printf("tail is %zu and with value %d len is %zu\n", rtail(ring), val, rlen(ring));
+    }
 
-    // for (i = 6000; i < 6512; i++) {
-    //   val = renq(ring, i);
-    //   printf("tail is %zu and with value %d len is %zu\n", rtail(ring),
-    //   val,
-    //          rlen(ring));
-    // }
-
-    // for (i = 0; !rempty(ring); i++) {
-    //   val = rdeq(ring);
-    //   printf("head is %zu and with value %d len is %zu\n", rhead(ring),
-    //   val,
-    //          rlen(ring));
-    // }
+    for (i = 0; !rempty(ring); i++)
+    {
+        val = rdeq(ring);
+        printf("head is %zu and with value %d len is %zu\n", rhead(ring), val, rlen(ring));
+    }
 
     // val = rdeq(ring);
     // printf("rhead is %zu and val is %d\n", rhead(ring), val);
-    // printf("the tail is %d, and the head is %d\n", rhead(ring),
-    // rtail(ring)); printf("hslen, %zu\n", shlen(map));
+    printf("the tail is %zu, and the head is %zu\n", rhead(ring), rtail(ring));
+    // printf("hslen, %zu\n", shlen(map));
     printf("arrlen, %zu\n", arrlen(strarr));
 
     arrpush(strarr, "one");

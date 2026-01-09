@@ -296,7 +296,9 @@ typedef struct
     (pch_rmres((da), pch_arr_count(da) + 1, pch_arr_arena(da)), (PCH_DS_HDR(da)->count++),                             \
      ((da)[pch_update_ring_tail(da)] = (item)))
 
-#define pch_rdeq(da) (assert((!pch_rempty(da))), (PCH_DS_HDR(da)->count--), ((da)[(pch_update_ring_head(da))]))
+#define pch_rdeq(da)                                                                                                   \
+    (assert((!pch_rempty(da)) && "Trying to dequeue form an empty queue."), (PCH_DS_HDR(da)->count--),                 \
+     ((da)[(pch_update_ring_head(da))]))
 
 #define pch_rfull(da) (pch_arr_count(da) == pch_arr_capacity(da))
 
@@ -444,65 +446,75 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
 
 void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr)
 {
+    pch_ds_hdr *old_hdr;
     pch_ds_hdr *new_hdr;
     void *new_raw;
     void *new_ptr;
-    pch_ds_hdr *old_ptr;
     size_t old_cap;
     size_t new_cap;
-    size_t count;
     size_t head;
-    size_t first_part_count;
+    size_t tail;
     size_t total_bytes;
 
-    count = ptr != NULL ? pch_arr_count(ptr) : 0;
-    head = ptr != NULL ? pch_ring_head(ptr) : 0;
-    old_cap = ptr != NULL ? pch_ring_capacity(ptr) : 0;
-    old_ptr = ptr != NULL ? PCH_DS_HDR(ptr) : NULL;
+    old_hdr = (ptr != NULL) ? PCH_DS_HDR(ptr) : NULL;
+    old_cap = (old_hdr != NULL) ? old_hdr->capacity : 0;
 
     if (needed <= old_cap && ptr != NULL)
+    {
         return ptr;
+    }
 
-    new_cap = old_cap == 0 ? PCH_RING_INIT_CAP : old_cap;
-
+    /* 1. Calculate new power-of-two capacity */
     new_cap = (needed < PCH_RING_INIT_CAP) ? PCH_RING_INIT_CAP : needed;
     new_cap = pch_next_pow2(new_cap, PCH_RING_INIT_CAP);
 
+    /* 2. Grow the block in-place if possible */
     total_bytes = sizeof(pch_ds_hdr) + (new_cap * item_size);
-    new_raw = PCH_REALLOC(arena_ptr, NULL, total_bytes);
-    assert(new_raw != NULL && "No more ram for you");
+    new_raw = PCH_REALLOC(arena_ptr, old_hdr, total_bytes);
+    assert(new_raw != NULL && "Allocation failed");
 
     new_hdr = (pch_ds_hdr *)new_raw;
-    new_hdr->arena = arena_ptr;
-    new_hdr->capacity = new_cap;
-    new_hdr->count = count;
-    new_hdr->type = PCH_TYPE_RING;
-
     new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
 
-    if (count > 0)
+    if (old_hdr == NULL)
     {
-        first_part_count = old_cap - head;
-
-        if (first_part_count >= count)
-        {
-            memcpy(new_ptr, (char *)ptr + (head * item_size), count * item_size);
-        }
-        else
-        {
-            /* Data is wrapped around the end */
-            memcpy(new_ptr, (char *)ptr + (head * item_size), first_part_count * item_size);
-
-            /* Copy from physical start of old block to the tail */
-            memcpy((char *)new_ptr + (first_part_count * item_size), ptr, (count - first_part_count) * item_size);
-        }
+        /* Initialize new header */
+        new_hdr->arena = arena_ptr;
+        new_hdr->capacity = new_cap;
+        new_hdr->count = 0;
+        new_hdr->type = PCH_TYPE_RING;
+        new_hdr->meta.ring.head = 0;
+        new_hdr->meta.ring.tail = 0;
     }
+    else
+    {
+        head = new_hdr->meta.ring.head;
+        tail = new_hdr->meta.ring.tail;
 
-    new_hdr->meta.ring.head = 0;
-    new_hdr->meta.ring.tail = count;
+        /* 3. Handle the Wrapped State
+           If tail <= head and the buffer is not empty (count > 0),
+           the data is logically wrapped around the physical end.
+        */
+        if (new_hdr->count > 0 && tail <= head)
+        {
+            /* We move the segment from [head ... old_cap] to the
+               new end of the buffer [new_cap - (old_cap - head) ... new_cap]
+            */
+            size_t items_to_move = old_cap - head;
+            size_t new_head = new_cap - items_to_move;
 
-    if (old_ptr)
-        PCH_FREE(arena_ptr, old_ptr);
+            void *src = (char *)new_ptr + (head * item_size);
+            void *dst = (char *)new_ptr + (new_head * item_size);
+
+            memmove(dst, src, items_to_move * item_size);
+
+            /* Update the head to the new position */
+            new_hdr->meta.ring.head = new_head;
+        }
+
+        /* Update capacity to the new size */
+        new_hdr->capacity = new_cap;
+    }
 
     return new_ptr;
 }
