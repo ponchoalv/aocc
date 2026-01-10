@@ -14,37 +14,6 @@
 #define STBDS_NO_SHORT_NAMES
 #define STB_DS_IMPLEMENTATION
 #include "stb_ds.h"
-/*
-typedef struct {
-    int data[MAX_SIZE];
-    int head;
-    int tail;
-} ring_buffer_t;
-
-int is_empty(ring_buffer_t *q) {
-    return q->head == q->tail;
-}
-
-int is_full(ring_buffer_t *q) {
-    return ((q->tail + 1) & MASK) == q->head;
-}
-
-void enqueue(ring_buffer_t *q, int value) {
-    if (!is_full(q)) {
-        q->data[q->tail] = value;
-        q->tail = (q->tail + 1) & MASK;
-    }
-}
-
-int dequeue(ring_buffer_t *q) {
-    if (!is_empty(q)) {
-        int value = q->data[q->head];
-        q->head = (q->head + 1) & MASK;
-        return value;
-    }
-    return -1;
-}
-*/
 
 typedef struct Point
 {
@@ -75,6 +44,7 @@ int main(void)
     StringArray strarr = NULL;
     StringArray sfromslice = NULL;
     MapStr *valueMapStr = NULL;
+    Map *valueMap = NULL;
     char *poped;
     Arena arena = arena_create(mega_byte * 1);
     Points ps = NULL;
@@ -143,6 +113,22 @@ int main(void)
     if ((val = bhget(map, p2)) && mfok(map))
     {
         printf("value in p2 %d\n", val);
+    }
+
+    valueMap = bhgetp(map, p2);
+    printf("the result was %s and the got is key (%d,%d) and value %d and map len is %zu\n",
+           mfok(map) ? "found" : "not found", valueMap->key.x, valueMap->key.y, valueMap->value, mlen(map));
+
+    val = bhdel(map, p2);
+    if (val)
+    {
+        printf("key p2 was removed from the map\n");
+        printf("now the map len is %zu\n", mlen(map));
+    }
+    else
+    {
+        printf("failed to removed the key\n");
+        printf("now the map len is %zu\n", mlen(map));
     }
 
     mclear(map);

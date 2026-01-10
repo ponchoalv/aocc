@@ -2,7 +2,7 @@
 /* ```c
 
 #define STB_DS_IMPLEMENTATION
-#include "../../../libs/stb_ds.h"
+#include "stb_ds.h"
 
  int  *xs = NULL;
  int val;
@@ -63,6 +63,7 @@ and a free (if you don't care about freeing within the arena you could pass
 #define arrcap pch_arr_capacity
 #define arrsetcap pch_arrsetcap
 #define arrlen pch_arr_count
+#define arrempty pch_arrempty
 #define arrclear pcr_arrclear
 #define arrtoslice pch_slice_make
 #define arrtoslicer pch_slice_rest
@@ -94,6 +95,8 @@ and a free (if you don't care about freeing within the arena you could pass
 #define shget pch_shget
 #define bhgetp pch_bhgetp
 #define shgetp pch_shgetp
+#define bhgetvp pch_bhgetvp
+#define shgetvp pch_shgetvp
 #define shgeti pch_bhgeti
 #define bhgeti pch_shgeti
 #define bhdel pch_bhdel
@@ -191,6 +194,7 @@ typedef struct
 #define PCH_DS_META_MAP(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_MAP), (PCH_DS_HDR(ptr)->meta.map))
 
 #define pch_arr_count(a) ((a) ? PCH_DS_HDR(a)->count : (0))
+#define pch_arrempty(a) (pch_arr_count(a) == 0)
 #define pch_arr_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : PCH_INIT_CAP)
 #define pch_ring_capacity(a) ((a) ? PCH_DS_HDR(a)->capacity : PCH_RING_INIT_CAP)
 #define pch_arr_arena(a) ((a) ? PCH_DS_HDR(a)->arena : NULL)
@@ -347,6 +351,11 @@ typedef struct
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
       ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
 
+#define pch_bhgetvp(da, k)                                                                                             \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)),                                                \
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
+
 /* String Get: k is the char* */
 #define pch_shget(da, k)                                                                                               \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
@@ -356,6 +365,11 @@ typedef struct
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
       ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
+
+#define pch_shgetvp(da, k)                                                                                             \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
@@ -381,9 +395,9 @@ typedef struct
 
 #define pch_mclear(da) ((da) = (pch_map_clear((da))))
 
-#define pch_bhdel(da, key) (pch_map_del((da), sizeof(*(da)), (key), sizeof((key)), (PCH_MAP_BINARY_MODE)))
+#define pch_bhdel(da, k) (pch_map_del((da), sizeof(*(da)), &(k), sizeof((k)), (PCH_MAP_BINARY_MODE)))
 
-#define pch_shdel(da, key) (pch_map_del((da), sizeof(*(da)), (key), sizeof((key)), (PCH_MAP_STRING_MODE)))
+#define pch_shdel(da, k) (pch_map_del((da), sizeof(*(da)), (k), sizeof((k)), (PCH_MAP_STRING_MODE)))
 
 static size_t pch_next_pow2(size_t n, size_t init);
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr);

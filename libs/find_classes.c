@@ -55,7 +55,7 @@ int main(int argc, char **argv)
     printf("total matched: %zu\nLines:\n", arrlen(includes));
     for (i = 0; i < arrlen(includes); i++)
     {
-        if ((match = shgetp(unique, includes[i])) && mfok(unique))
+        if ((match = shgetvp(unique, includes[i])) && mfok(unique))
         {
             // printf("matched %d\n", *match);
             *match = *match + 1;
@@ -115,12 +115,12 @@ void parse_dirs(const char *path, char ***includes, const char *pattern, size_t 
     FILE *fd = NULL;
     char **paths = NULL;
 
-    rinit(paths, &ringArena);
-    renq(paths, strdup(path));
+    arrinit(paths, &ringArena);
+    arrpush(paths, strdup(path));
 
-    while (!rempty(paths))
+    while (!arrempty(paths))
     {
-        char *current_path = rdeq(paths);
+        char *current_path = arrpop(paths);
         DIR *dir = opendir(current_path);
         if (dir)
         {
@@ -133,7 +133,7 @@ void parse_dirs(const char *path, char ***includes, const char *pattern, size_t 
                 {
                 case DT_DIR:
                     sprintf(buff, "%s/%s", current_path, dp->d_name);
-                    renq(paths, strdup(buff));
+                    arrpush(paths, strdup(buff));
                     break;
                 case DT_REG:
                     sprintf(buff, "%s/%s", current_path, dp->d_name);
