@@ -74,6 +74,7 @@ int main(void)
     MapStr *mapstr = NULL;
     StringArray strarr = NULL;
     StringArray sfromslice = NULL;
+    MapStr *valueMapStr = NULL;
     char *poped;
     Arena arena = arena_create(mega_byte * 1);
     Points ps = NULL;
@@ -176,7 +177,7 @@ int main(void)
         printf("not found\n");
     }
 
-    shput(mapstr, "hola", 23);
+    shput(mapstr, "hola", 455);
     if ((val = shget(mapstr, "hola")) && mfok(mapstr))
     {
         printf("value in hola p %d\n", val);
@@ -186,7 +187,24 @@ int main(void)
         printf("not found\n");
     }
 
-    shput(mapstr, "chau", 2223);
+    // shput(mapstr, "chau", 2223);
+    shput(mapstr, "pepitos", 23);
+    valueMapStr = shgetp(mapstr, "pepitos");
+    printf("the result was %s and the got is key %s and value %d\n", mfok(mapstr) ? "found" : "not found",
+           valueMapStr->key, valueMapStr->value);
+
+    val = shdel(mapstr, "pepito");
+    if (val)
+    {
+        printf("key pepito was removed from the map\n");
+        printf("now the map len is %zu\n", mlen(mapstr));
+    }
+    else
+    {
+        printf("failed to removed the key\n");
+        printf("now the map len is %zu\n", mlen(mapstr));
+    }
+
     val = shdel(mapstr, "hola");
 
     if (val)

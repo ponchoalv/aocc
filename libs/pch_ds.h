@@ -345,7 +345,7 @@ typedef struct
 #define pch_bhgetp(da, k)                                                                                              \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
-      (&(pch_map_current(da) > -1 ? (da)[pch_map_current(da)].value : (da)[(0)].value))))
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
 
 /* String Get: k is the char* */
 #define pch_shget(da, k)                                                                                               \
@@ -354,7 +354,8 @@ typedef struct
 
 #define pch_shgetp(da, k)                                                                                              \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)), (&((da)[pch_map_current(da)].value))))
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
@@ -847,30 +848,38 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
     {
         return 0;
     }
-
-    memmove((char *)da + item_size * i, (char *)da + item_size * final_index, item_size);
-    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string(*(char **)((char *)da + item_size * i))
-                                         : pch_hash_bytes((char *)da + item_size * i, keysize);
-    idx = hash & mask;
-
-    while (slots[idx].hash != 0)
+    else if (i == final_index)
     {
-        if (slots[idx].hash == hash)
-        {
-            if ((mode >= PCH_MAP_STRING_MODE)
-                    ? pch_is_key_equal(da, *(char **)(char *)da + item_size * i, item_size, keysize, mode,
-                                       slots[idx].index)
-                    : pch_is_key_equal(da, (char *)da + item_size * i, item_size, keysize, mode, slots[idx].index))
-            {
-                i = slots[idx].index;
-                slots[idx].index = i;
-                slots[idx].hash = hash;
-                h->count--;
-                return 1;
-            }
-        }
-        idx = (idx + 1) & mask;
+        h->count--;
+        return 1;
     }
+    else
+    {
+        memmove((char *)da + item_size * i, (char *)da + item_size * final_index, item_size);
+        hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string(*(char **)((char *)da + item_size * i))
+                                             : pch_hash_bytes((char *)da + item_size * i, keysize);
+        idx = hash & mask;
+
+        while (slots[idx].hash != 0)
+        {
+            if (slots[idx].hash == hash)
+            {
+                if ((mode >= PCH_MAP_STRING_MODE)
+                        ? pch_is_key_equal(da, *(char **)(char *)da + item_size * i, item_size, keysize, mode,
+                                           slots[idx].index)
+                        : pch_is_key_equal(da, (char *)da + item_size * i, item_size, keysize, mode, slots[idx].index))
+                {
+                    i = slots[idx].index;
+                    slots[idx].index = i;
+                    slots[idx].hash = hash;
+                    h->count--;
+                    return 1;
+                }
+            }
+            idx = (idx + 1) & mask;
+        }
+    }
+
     /* Shouldn't be reach */
     return 0;
 }
