@@ -124,6 +124,16 @@ and a free (if you don't care about freeing within the arena you could pass
 #define PCH_MAP_INIT_CAP 4
 #endif
 
+/* provide your own offset number (prime) on compile time for hash fn */
+#ifndef PCH_FNV_OFFSET
+#define PCH_FNV_OFFSET 2166136261U
+#endif
+
+/* provide your own prime number on compile time for hash fn */
+#ifndef PCH_FNV_PRIME
+#define PCH_FNV_PRIME 16777619U
+#endif
+
 #ifndef PCH_MAP_INITIAL_FACTOR
 #define PCH_MAP_INITIAL_FACTOR 75
 #endif
@@ -436,6 +446,50 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
     return (void *)(hdr + 1);
 }
 
+pch_slice pch_slice_from_array(void *da, size_t total_count, size_t item_size, size_t start, size_t requested_len)
+{
+    pch_slice s;
+
+    if (start >= total_count)
+    {
+        s.items = NULL;
+        s.count = 0;
+        return s;
+    }
+
+    if (start + requested_len > total_count || requested_len == PCH_MAX_IDX)
+    {
+        s.count = total_count - start;
+    }
+    else
+    {
+        s.count = requested_len;
+    }
+
+    s.items = (void *)((char *)da + (start * item_size));
+
+    return s;
+}
+
+void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena)
+{
+    /* Create a new dynamic array with the required capacity */
+    new_da = pch_ds_grow(new_da, item_size, s.count, arena);
+    memcpy(new_da, s.items, s.count * item_size);
+    PCH_DS_HDR(new_da)->count = s.count;
+    return new_da;
+}
+
+void *pch_da_clone(void *from, void *to, size_t item_size, void *arena)
+{
+    to = pch_ds_grow(to, item_size, pch_arr_count(from), arena);
+    memcpy(to, PCH_DS_HDR(from), sizeof(pch_ds_hdr) + pch_arr_count(from) * item_size);
+
+    to = (pch_ds_hdr *)to + 1;
+
+    return to;
+}
+
 void *pch_ring_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
 {
     pch_ds_hdr *old_hdr;
@@ -520,54 +574,7 @@ size_t pch_update_ring_tail(void *da)
     return old_tail;
 }
 
-pch_slice pch_slice_from_array(void *da, size_t total_count, size_t item_size, size_t start, size_t requested_len)
-{
-    pch_slice s;
-
-    if (start >= total_count)
-    {
-        s.items = NULL;
-        s.count = 0;
-        return s;
-    }
-
-    if (start + requested_len > total_count || requested_len == PCH_MAX_IDX)
-    {
-        s.count = total_count - start;
-    }
-    else
-    {
-        s.count = requested_len;
-    }
-
-    s.items = (void *)((char *)da + (start * item_size));
-
-    return s;
-}
-
-void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena)
-{
-    /* Create a new dynamic array with the required capacity */
-    new_da = pch_ds_grow(new_da, item_size, s.count, arena);
-    memcpy(new_da, s.items, s.count * item_size);
-    PCH_DS_HDR(new_da)->count = s.count;
-    return new_da;
-}
-
-void *pch_da_clone(void *from, void *to, size_t item_size, void *arena)
-{
-    to = pch_ds_grow(to, item_size, pch_arr_count(from), arena);
-    memcpy(to, PCH_DS_HDR(from), sizeof(pch_ds_hdr) + pch_arr_count(from) * item_size);
-
-    to = (pch_ds_hdr *)to + 1;
-
-    return to;
-}
-
 /* Map Stuff starts here */
-
-#define PCH_FNV_OFFSET 2166136261U
-#define PCH_FNV_PRIME 16777619U
 
 static size_t pch_hash_string(const char *str)
 {
