@@ -42,6 +42,8 @@ and a free (if you don't care about freeing within the arena you could pass
 #define INCLUDE_PCH_DS_H_
 #include <assert.h>
 #include <ctype.h>
+#include <limits.h>
+#include <stddef.h>
 #include <string.h>
 
 #ifndef PCH_NO_SHORT_NAMES
@@ -138,6 +140,21 @@ and a free (if you don't care about freeing within the arena you could pass
 #define PCH_FNV_PRIME 16777619U
 #endif
 
+/* Magic constants to detect zero bytes in a word */
+#if LONG_BIT == 64
+#define ONE_BYTES 0x0101010101010101UL
+#define HIGH_BYTES 0x8080808080808080UL
+#else
+#define ONE_BYTES 0x01010101UL
+#define HIGH_BYTES 0x80808080UL
+#endif
+
+/*
+ * Detects if a size_t word contains a null byte (0x00).
+ * Source: "Hacker's Delight" / Glibc strlen
+ */
+#define HAS_ZERO(v) (((v) - ONE_BYTES) & ~(v) & HIGH_BYTES)
+
 #ifndef PCH_MAP_INITIAL_FACTOR
 #define PCH_MAP_INITIAL_FACTOR 75
 #endif
@@ -203,6 +220,7 @@ typedef struct
 #define pch_arr_arena(a) ((a) ? PCH_DS_HDR(a)->arena : NULL)
 
 #define pch_map_current(a) (PCH_DS_HDR(a)->meta.map.current)
+#define pch_map_current_val(a) ((a) ? (PCH_DS_HDR(a)->meta.map.current) : -1)
 #define pch_map_factor(a) ((a) ? (PCH_DS_HDR(a)->meta.map.factor) : PCH_MAP_INITIAL_FACTOR)
 
 /* end of STB like header stuff */
@@ -584,10 +602,61 @@ size_t pch_update_ring_tail(void *da)
 
 /* Map Stuff starts here */
 
-static size_t pch_hash_string(const char *str)
-{
-    size_t hash = PCH_FNV_OFFSET;
+// static size_t pch_hash_string(const char *str)
+// {
+//     size_t hash = PCH_FNV_OFFSET;
 
+//     while (*str)
+//     {
+//         hash ^= (size_t)(*str++);
+//         hash *= PCH_FNV_PRIME;
+//     }
+
+//     return (hash == 0) ? 1 : hash;
+// }
+
+static size_t pch_hash_string_fast(const char *str)
+{
+    const size_t *word_ptr;
+    size_t hash = PCH_FNV_OFFSET;
+    size_t word;
+
+    /* 1. Handle unaligned preamble (optional but safer)
+     * If you want absolute raw speed and are on x64, you can skip this
+     * and cast directly, provided you don't crash on page boundaries.
+     * For safety, usually we consume bytes until aligned.
+     */
+    while (((size_t)str) & (sizeof(size_t) - 1))
+    {
+        if (!*str)
+            return (hash == 0) ? 1 : hash;
+        hash ^= (size_t)(*str++);
+        hash *= PCH_FNV_PRIME;
+    }
+
+    /* 2. Main Loop: Process 4 or 8 bytes at a time */
+    word_ptr = (const size_t *)str;
+
+    while (1)
+    {
+        word = *word_ptr; // Fetch next word
+
+        /* Check if this word contains a \0 terminator */
+        if (HAS_ZERO(word))
+        {
+            /* Found the end! Break to handle the final bytes */
+            break;
+        }
+
+        /* No null terminator, hash the whole word */
+        hash ^= word;
+        hash *= PCH_FNV_PRIME;
+        word_ptr++;
+    }
+
+    /* 3. Handle the final bytes (tail) */
+    /* We know the null terminator is inside 'word', need to find where */
+    str = (const char *)word_ptr;
     while (*str)
     {
         hash ^= (size_t)(*str++);
@@ -597,17 +666,52 @@ static size_t pch_hash_string(const char *str)
     return (hash == 0) ? 1 : hash;
 }
 
-static size_t pch_hash_bytes(const void *da, size_t len)
+// static size_t pch_hash_bytes(const void *da, size_t len)
+// {
+//     const unsigned char *p = (const unsigned char *)da;
+//     size_t hash = PCH_FNV_OFFSET;
+//     size_t i;
+
+//     for (i = 0; i < len; ++i)
+//     {
+//         hash ^= (size_t)p[i];
+//         hash *= PCH_FNV_PRIME;
+//     }
+//     return (hash == 0) ? 1 : hash;
+// }
+
+/* * A very fast word-at-a-time hash (similar to FxHash).
+ * Much faster than FNV because it consumes sizeof(size_t) bytes per step.
+ */
+static size_t pch_hash_bytes_fast(const void *da, size_t len)
 {
-    const unsigned char *p = (const unsigned char *)da;
+    const size_t *words = (const size_t *)da;
+    const unsigned char *p;
     size_t hash = PCH_FNV_OFFSET;
+    size_t word_count = len / sizeof(size_t);
     size_t i;
 
-    for (i = 0; i < len; ++i)
+    /* 1. Process standard word-sized chunks */
+    for (i = 0; i < word_count; ++i)
     {
-        hash ^= (size_t)p[i];
+        /* * Combine the hash with the whole word.
+         * Using a rotate here (if available) is even better,
+         * but standard XOR-MUL is very fast.
+         */
+        hash ^= words[i];
         hash *= PCH_FNV_PRIME;
     }
+
+    /* 2. Handle remaining bytes (the "tail") */
+    p = (const unsigned char *)(words + word_count);
+    i = len % sizeof(size_t);
+
+    while (i--)
+    {
+        hash ^= (size_t)(*p++);
+        hash *= PCH_FNV_PRIME;
+    }
+
     return (hash == 0) ? 1 : hash;
 }
 
@@ -630,9 +734,9 @@ static int pch_is_key_equal(void *da, const void *key, size_t item_size, size_t 
 static size_t pch_hash_fn(const void *ptr, size_t keysize, int mode)
 {
     if (mode >= PCH_MAP_STRING_MODE)
-        return pch_hash_string(*(char **)ptr);
+        return pch_hash_string_fast(*(char **)ptr);
     else
-        return pch_hash_bytes(ptr, keysize);
+        return pch_hash_bytes_fast(ptr, keysize);
 }
 
 static void pch_map_rehash(void *da, size_t item_size, size_t keysize, int mode)
@@ -737,7 +841,7 @@ void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, i
     slots = PCH_MAP_SLOTS(da);
     mask = (h->capacity * 2) - 1;
 
-    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
 
     while (slots[idx].hash != 0)
@@ -767,7 +871,7 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
     slots = PCH_MAP_SLOTS(da);
     mask = (h->capacity * 2) - 1;
 
-    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
 
     /* 2. The Single-Pass Probe */
@@ -821,7 +925,7 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
     slots = PCH_MAP_SLOTS(da);
     mask = (h->capacity * 2) - 1;
 
-    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string((const char *)key) : pch_hash_bytes(key, keysize);
+    hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
 
     while (slots[idx].hash != 0)
@@ -851,8 +955,8 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
     else
     {
         memmove((char *)da + item_size * i, (char *)da + item_size * final_index, item_size);
-        hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string(*(char **)((char *)da + item_size * i))
-                                             : pch_hash_bytes((char *)da + item_size * i, keysize);
+        hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast(*(char **)((char *)da + item_size * i))
+                                             : pch_hash_bytes_fast((char *)da + item_size * i, keysize);
         idx = hash & mask;
 
         while (slots[idx].hash != 0)

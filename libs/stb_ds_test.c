@@ -38,6 +38,11 @@ typedef struct SetStr
     char *key;
 } SetStr;
 
+typedef struct PointSet
+{
+    Point key;
+} PointSet;
+
 typedef char **StringArray;
 typedef Point *Points;
 typedef int *Numbers;
@@ -52,6 +57,7 @@ int main(void)
     MapStr *valueMapStr = NULL;
     Map *valueMap = NULL;
     SetStr *sets = NULL;
+    PointSet *points = NULL;
     char *poped;
     Arena arena = arena_create(mega_byte * 1);
     Points ps = NULL;
@@ -75,8 +81,41 @@ int main(void)
 
     p2.x = 2;
     p2.y = 4;
-    printf("hashed 1 %zu\n", pch_hash_bytes(&p, sizeof(p)));
-    printf("hashed 2 %zu\n", pch_hash_bytes(&p, sizeof(p2)));
+    printf("hashed 1 %zu\n", pch_hash_bytes_fast(&p, sizeof(p)));
+    printf("hashed 2 %zu\n", pch_hash_bytes_fast(&p, sizeof(p2)));
+
+    bhinit(points, &arena);
+
+    bhputs(points, p);
+    p.x = 5;
+    bhputs(points, p);
+    p.y = 2;
+    bhputs(points, p);
+
+    p.x = 1;
+    bhputs(points, p);
+
+    val = bhgeti(points, p);
+    assert(val != -1);
+
+    p.x = 5;
+    val = bhgeti(points, p);
+    assert(val != -1);
+
+    p.x = 5;
+    p.y = 4;
+    val = bhgeti(points, p);
+    assert(val != -1);
+
+    p.x = 2;
+    p.y = 4;
+    val = bhgeti(points, p);
+    assert(val != -1);
+
+    p.x = 100;
+    p.y = 200;
+    val = bhgeti(points, p);
+    assert(val == -1);
 
     // stbds_hmput(map, p, 1);
 
@@ -88,10 +127,22 @@ int main(void)
     shputs(sets, "chau");
     shputs(sets, "pepe");
 
+    val = shgeti(sets, "hola");
+    assert(val != -1);
+
+    val = shgeti(sets, "chau");
+    assert(val != -1);
+
+    val = shgeti(sets, "pepe");
+    assert(val != -1);
+
+    val = shgeti(sets, "notexists");
+    assert(val == -1);
+
     printf("does hola exists: %s\n", shgeti(sets, "hola") == -1 ? "no" : "yes");
     printf("does chau exists: %s\n", shgeti(sets, "chau") == -1 ? "no" : "yes");
     printf("does pepe exists: %s\n", shgeti(sets, "pepe") == -1 ? "no" : "yes");
-    printf("does notexists exists?  %s\n", shgeti(sets, "notexists") ? "no" : "yes");
+    printf("does notexists exists?  %s\n", shgeti(sets, "notexists") == -1 ? "no" : "yes");
 
     bhinit(map, &arena);
 
@@ -230,15 +281,15 @@ int main(void)
     p.x = 2;
     p.y = 5;
 
-    printf("hashed 3 %zu\n", pch_hash_bytes(&p, sizeof(p)));
-    printf("hashed 3 %zu\n", pch_hash_bytes(&p, sizeof(p2)));
+    printf("hashed 3 %zu\n", pch_hash_bytes_fast(&p, sizeof(p)));
+    printf("hashed 3 %zu\n", pch_hash_bytes_fast(&p, sizeof(p2)));
 
     // stbds_hmput(map, p, 22);
     // stbds_hmput(map, p2, 223);
 
-    printf("hashed string 1 %zu\n", pch_hash_string("pepe"));
-    printf("hashed string 2 %zu\n", pch_hash_string("pepe"));
-    printf("hashed string 3 %zu\n", pch_hash_string(strdup("pepe")));
+    printf("hashed string 1 %zu\n", pch_hash_string_fast("pepe"));
+    printf("hashed string 2 %zu\n", pch_hash_string_fast("pepe"));
+    printf("hashed string 3 %zu\n", pch_hash_string_fast(strdup("pepe")));
 
     // for (i = 0; (long)i < stbds_hmlen(map); i++) {
     //   printf("the value at (%d,%d), is %d\n", map[i].key.x, map[i].key.y,
