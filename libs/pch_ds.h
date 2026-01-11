@@ -191,7 +191,6 @@ typedef struct
 #define PCH_DS_HDR(ptr) ((pch_ds_hdr *)(ptr) - 1)
 #define PCH_DS_TYPE(ptr) ((ptr) ? PCH_DS_HDR(ptr)->type : PCH_TYPE_VECTOR)
 #define PCH_DS_META_RING(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_RING), (PCH_DS_HDR(ptr)->meta.ring))
-#define PCH_DS_META_MAP(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_MAP), (PCH_DS_HDR(ptr)->meta.map))
 
 #define pch_arr_count(a) ((a) ? PCH_DS_HDR(a)->count : (0))
 #define pch_arrempty(a) (pch_arr_count(a) == 0)
@@ -200,7 +199,7 @@ typedef struct
 #define pch_arr_arena(a) ((a) ? PCH_DS_HDR(a)->arena : NULL)
 
 #define pch_map_current(a) (PCH_DS_HDR(a)->meta.map.current)
-#define pch_map_factor(a) (PCH_DS_HDR(a)->meta.map.factor)
+#define pch_map_factor(a) ((a) ? (PCH_DS_HDR(a)->meta.map.factor) : PCH_MAP_INITIAL_FACTOR)
 
 /* end of STB like header stuff */
 
@@ -336,7 +335,8 @@ typedef struct
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
 #define pch_mres(da, len, mode, arena)                                                                                 \
-    (!(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
+    (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_MAP : 1),                                                               \
+     !(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
          ? ((da) = (pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key), (mode), arena)), (da))                 \
          : (da))
 
@@ -438,6 +438,7 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
     size_t cap = pch_arr_capacity(da);
     size_t total_size;
     void *h;
+    pch_ds_hdr *hdr;
 
     if (da != NULL && needed <= cap)
         return da;
@@ -450,21 +451,19 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
     h = PCH_REALLOC(arena_ptr, da ? PCH_DS_HDR(da) : NULL, total_size);
     assert(h != NULL && "No more ram for you");
 
+    hdr = (pch_ds_hdr *)h;
+    hdr->capacity = cap;
+    if (!da)
     {
-        pch_ds_hdr *hdr = (pch_ds_hdr *)h;
-        hdr->capacity = cap;
-        if (!da)
-        {
-            hdr->count = 0;
-            hdr->arena = arena_ptr;
-            hdr->type = PCH_TYPE_VECTOR;
-        }
-
-        return (void *)(hdr + 1);
+        hdr->count = 0;
+        hdr->arena = arena_ptr;
+        hdr->type = PCH_TYPE_VECTOR;
     }
+
+    return (void *)(hdr + 1);
 }
 
-void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr)
+void *pch_ring_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
 {
     pch_ds_hdr *old_hdr;
     pch_ds_hdr *new_hdr;
@@ -476,12 +475,12 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr)
     size_t tail;
     size_t total_bytes;
 
-    old_hdr = (ptr != NULL) ? PCH_DS_HDR(ptr) : NULL;
-    old_cap = (old_hdr != NULL) ? old_hdr->capacity : 0;
+    old_hdr = (da != NULL) ? PCH_DS_HDR(da) : NULL;
+    old_cap = pch_arr_capacity(da);
 
-    if (needed <= old_cap && ptr != NULL)
+    if (needed <= old_cap && da != NULL)
     {
-        return ptr;
+        return da;
     }
 
     /* 1. Calculate new power-of-two capacity */
@@ -539,21 +538,21 @@ void *pch_ring_grow(void *ptr, size_t item_size, size_t needed, void *arena_ptr)
     return new_ptr;
 }
 
-size_t pch_update_ring_head(void *ptr)
+size_t pch_update_ring_head(void *da)
 {
-    size_t old_head = PCH_DS_HDR(ptr)->meta.ring.head;
-    PCH_DS_HDR(ptr)->meta.ring.head = ((pch_ring_head(ptr) + 1) & (pch_ring_mask(ptr)));
+    size_t old_head = PCH_DS_HDR(da)->meta.ring.head;
+    PCH_DS_HDR(da)->meta.ring.head = ((pch_ring_head(da) + 1) & (pch_ring_mask(da)));
     return old_head;
 }
 
-size_t pch_update_ring_tail(void *ptr)
+size_t pch_update_ring_tail(void *da)
 {
-    size_t old_tail = pch_ring_tail(ptr);
-    PCH_DS_HDR(ptr)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(ptr));
+    size_t old_tail = pch_ring_tail(da);
+    PCH_DS_HDR(da)->meta.ring.tail = ((old_tail + 1) & pch_ring_mask(da));
     return old_tail;
 }
 
-pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, size_t start, size_t requested_len)
+pch_slice pch_slice_from_array(void *da, size_t total_count, size_t item_size, size_t start, size_t requested_len)
 {
     pch_slice s;
 
@@ -573,7 +572,7 @@ pch_slice pch_slice_from_array(void *ptr, size_t total_count, size_t item_size, 
         s.count = requested_len;
     }
 
-    s.items = (void *)((char *)ptr + (start * item_size));
+    s.items = (void *)((char *)da + (start * item_size));
 
     return s;
 }
@@ -615,9 +614,9 @@ static size_t pch_hash_string(const char *str)
     return (hash == 0) ? 1 : hash;
 }
 
-static size_t pch_hash_bytes(const void *ptr, size_t len)
+static size_t pch_hash_bytes(const void *da, size_t len)
 {
-    const unsigned char *p = (const unsigned char *)ptr;
+    const unsigned char *p = (const unsigned char *)da;
     size_t hash = PCH_FNV_OFFSET;
     size_t i;
 
@@ -691,22 +690,22 @@ static void pch_map_rehash(void *da, size_t item_size, size_t keysize, int mode)
     }
 }
 
-void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena)
+void *pch_map_grow(void *da, size_t item_size, size_t needed, size_t keysize, int mode, void *arena)
 {
     pch_ds_hdr *current_h = NULL;
     size_t new_cap;
     size_t num_buckets;
     size_t dense_size;
     size_t total_size;
-    void *da;
+    void *new_da;
     void *h;
 
     new_cap = (needed < PCH_MAP_INIT_CAP) ? PCH_MAP_INIT_CAP : needed;
     new_cap = pch_next_pow2(new_cap, PCH_MAP_INIT_CAP);
 
-    if ((ptr != NULL) && new_cap <= pch_arr_capacity(ptr))
+    if ((da != NULL) && new_cap <= pch_arr_capacity(da))
     {
-        return ptr;
+        return da;
     }
 
     num_buckets = new_cap * 2;
@@ -716,20 +715,20 @@ void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, i
     total_size = sizeof(pch_ds_hdr) + dense_size + (num_buckets * sizeof(pch_map_slot));
 
     /* 3. Allocation */
-    h = PCH_REALLOC(arena, (ptr) ? PCH_DS_HDR(ptr) : NULL, total_size);
+    h = PCH_REALLOC(arena, (da) ? PCH_DS_HDR(da) : NULL, total_size);
     assert(h != NULL && "No more ram for you");
 
     current_h = (pch_ds_hdr *)h;
-    da = (void *)(current_h + 1);
+    new_da = (void *)(current_h + 1);
 
     current_h->capacity = new_cap;
     current_h->meta.map.buckets_offset = dense_size;
     current_h->meta.map.current = -1;
 
     /* 5. Rehash if old data exists */
-    if (ptr)
+    if (da)
     {
-        pch_map_rehash(da, item_size, keysize, mode);
+        pch_map_rehash(new_da, item_size, keysize, mode);
     }
     else
     {
@@ -740,7 +739,7 @@ void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, i
         current_h->meta.map.current = -1;
     }
 
-    return da;
+    return new_da;
 }
 
 void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode)
