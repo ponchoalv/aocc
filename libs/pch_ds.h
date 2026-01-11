@@ -153,20 +153,11 @@ and a free (if you don't care about freeing within the arena you could pass
 #endif
 
 /* STB like header stuff */
-typedef enum
-{
-    PCH_TYPE_VECTOR = 0,
-    PCH_TYPE_RING,
-    PCH_TYPE_MAP
-} pch_ds_type;
-
 typedef struct
 {
     void *arena;
     size_t count;
     size_t capacity;
-    pch_ds_type type;
-    /* We use a union here to store extra metadata without an indirection */
     union {
         struct
         {
@@ -199,8 +190,7 @@ typedef struct
 #define PCH_MAP_GROW_CHECK(da) (PCH_DS_HDR(da)->count >= ((PCH_DS_HDR(da)->capacity) * (pch_map_factor(da)) / (100)))
 
 #define PCH_DS_HDR(ptr) ((pch_ds_hdr *)(ptr) - 1)
-#define PCH_DS_TYPE(ptr) ((ptr) ? PCH_DS_HDR(ptr)->type : PCH_TYPE_VECTOR)
-#define PCH_DS_META_RING(ptr) (assert(PCH_DS_TYPE(ptr) == PCH_TYPE_RING), (PCH_DS_HDR(ptr)->meta.ring))
+#define PCH_DS_META_RING(ptr) (PCH_DS_HDR(ptr)->meta.ring)
 
 #define pch_arr_count(a) ((a) ? PCH_DS_HDR(a)->count : (0))
 #define pch_arrempty(a) (pch_arr_count(a) == 0)
@@ -248,8 +238,7 @@ typedef struct
 
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
 
-#define pch_arrmres(da, len, arena_ptr)                                                                                \
-    (assert(PCH_DS_TYPE(da) == PCH_TYPE_VECTOR), (da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
+#define pch_arrmres(da, len, arena_ptr) ((da) = pch_ds_grow((da), sizeof(*(da)), (len), (arena_ptr)))
 
 #define pch_arrsetcap(da, cap) ((da) = pch_ds_grow((da), sizeof(*(da)), (cap), pch_arr_arena(da)))
 
@@ -278,9 +267,7 @@ typedef struct
 #define pch_ring_tail(a) ((a) ? PCH_DS_META_RING(a).tail : 0)
 #define pch_ring_mask(a) (pch_arr_capacity(a) - 1)
 
-#define pch_rmres(da, len, arena_ptr)                                                                                  \
-    (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_RING : 1),                                                              \
-     ((da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr))))
+#define pch_rmres(da, len, arena_ptr) (((da) = pch_ring_grow((da), sizeof(*(da)), (len), (arena_ptr))))
 
 #define pch_rinit(da, arena_ptr) (pch_rmres((da), (PCH_RING_INIT_CAP), (arena_ptr)))
 
@@ -318,8 +305,7 @@ typedef struct
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
 #define pch_mres(da, len, mode, arena)                                                                                 \
-    (assert((da) ? PCH_DS_TYPE(da) == PCH_TYPE_MAP : 1),                                                               \
-     !(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
+    (!(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
          ? ((da) = (pch_map_grow((da), sizeof(*(da)), (len), sizeof((da)->key), (mode), arena)), (da))                 \
          : (da))
 
@@ -440,7 +426,6 @@ void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
     {
         hdr->count = 0;
         hdr->arena = arena_ptr;
-        hdr->type = PCH_TYPE_VECTOR;
     }
 
     return (void *)(hdr + 1);
@@ -527,7 +512,6 @@ void *pch_ring_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
     {
         new_hdr->arena = arena_ptr;
         new_hdr->count = 0;
-        new_hdr->type = PCH_TYPE_RING;
         new_hdr->meta.ring.head = 0;
         new_hdr->meta.ring.tail = 0;
     }
@@ -709,7 +693,6 @@ void *pch_map_grow(void *da, size_t item_size, size_t needed, size_t keysize, in
     {
         current_h->arena = arena;
         current_h->count = 0;
-        current_h->type = PCH_TYPE_MAP;
         current_h->meta.map.factor = PCH_MAP_INITIAL_FACTOR;
         current_h->meta.map.current = -1;
     }
