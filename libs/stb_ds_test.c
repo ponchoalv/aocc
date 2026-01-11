@@ -37,6 +37,7 @@ typedef char **StringArray;
 typedef Point *Points;
 typedef int *Numbers;
 
+/* need to write proper tests */
 int main(void)
 {
     Map *map = NULL;

@@ -203,27 +203,19 @@ typedef struct
 
 /* end of STB like header stuff */
 
-/* init dynamic array with arena */
+/* dynamic array stuff */
 #define pch_arrinit(da, arena_ptr) (pch_arrmres((da), (PCH_INIT_CAP), (arena_ptr)))
 
-/* Append an item to a dynamic array */
 #define pch_arrpush(da, item)                                                                                          \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        pch_arrmres((da), pch_arr_count(da) + 1, pch_arr_arena(da));                                                   \
-        (da)[PCH_DS_HDR(da)->count++] = (item);                                                                        \
-    } while (0)
+    (pch_arrmres((da), pch_arr_count(da) + 1, pch_arr_arena(da)), (da)[PCH_DS_HDR(da)->count++] = (item))
 
 #define pch_arrfree(da) ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0), (da) = NULL)
 
 /* Append several items to a dynamic array */
 #define pch_arrpushn(da, new_items, new_items_count)                                                                   \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        pch_arrmres((da), pch_arr_count(da) + (new_items_count));                                                      \
-        memcpy((da) + pch_arr_count(da), (new_items), (new_items_count) * sizeof(*(da)));                              \
-        PCH_DS_HDR(da)->count += (new_items_count);                                                                    \
-    } while (0)
+    (pch_arrmres((da), pch_arr_count(da) + (new_items_count)),                                                         \
+     memcpy((da) + pch_arr_count(da), (new_items), (new_items_count) * sizeof(*(da))),                                 \
+     (PCH_DS_HDR(da)->count += (new_items_count)))
 
 #define pch_arrlast(da) (da)[(assert(pch_arr_count(da) > 0), pch_arr_count(da) - 1)]
 
@@ -241,12 +233,8 @@ typedef struct
      ((idx) + 1 == pch_arr_count(da) ? (da)[(idx)] : (da)[(idx + 1)]))
 
 #define pch_arrdeli(da, idx, item)                                                                                     \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        assert((idx) < pch_arr_count(da));                                                                             \
-        item = (da)[(idx)];                                                                                            \
-        memmove(&(da)[(idx)], &((da)[(idx) + 1]), sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx)));            \
-    } while (0)
+    (assert((idx) < pch_arr_count(da)), ((item) = (da)[(idx)]),                                                        \
+     memmove(&(da)[(idx)], &((da)[((idx) + (1))]), sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx))))
 
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
 
@@ -305,21 +293,6 @@ typedef struct
 
 /* Start Map Stuff */
 
-// /* Map */
-// #define minit pch_minit
-// #define mempty pch_mempty
-// #define bhput pch_bhput
-// #define shput pch_shput
-// #define bhget pch_bhget
-// #define shget pch_shget
-// #define bhdel pch_bhdel
-// #define shdel pch_shdel
-// #define mlen pch_mlen
-// #define msetcap pch_msetcap
-// #define rfull pch_rfull
-// #define mclear pch_mclear
-
-/* Helper macros to access to buckets, check if growth is needed, etc */
 #define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_BINARY_MODE), (arena)))
 
 #define pch_shinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_STRING_MODE), (arena)))
@@ -494,12 +467,11 @@ void *pch_ring_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
 
     new_hdr = (pch_ds_hdr *)new_raw;
     new_ptr = (void *)((char *)new_hdr + sizeof(pch_ds_hdr));
+    new_hdr->capacity = new_cap;
 
     if (old_hdr == NULL)
     {
-        /* Initialize new header */
         new_hdr->arena = arena_ptr;
-        new_hdr->capacity = new_cap;
         new_hdr->count = 0;
         new_hdr->type = PCH_TYPE_RING;
         new_hdr->meta.ring.head = 0;
@@ -527,12 +499,8 @@ void *pch_ring_grow(void *da, size_t item_size, size_t needed, void *arena_ptr)
 
             memmove(dst, src, items_to_move * item_size);
 
-            /* Update the head to the new position */
             new_hdr->meta.ring.head = new_head;
         }
-
-        /* Update capacity to the new size */
-        new_hdr->capacity = new_cap;
     }
 
     return new_ptr;
