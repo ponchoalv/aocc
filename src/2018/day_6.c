@@ -4,9 +4,9 @@
 #include <time.h>
 
 #define AOC_IMPLEMENTATION
-#include "aoc.h"
+#include "../../libs/aoc.h"
 #define SET_IMPLEMENTATION
-#include "set.h"
+#include "../../libs/set.h"
 
 typedef struct {
     AOC_Vec2 *items;
@@ -18,16 +18,16 @@ char get_closest_point(const Points *points, AOC_Vec2 pos) {
     size_t i;
     int min_dist = INT_MAX;
     char closest_point = '.';
-    bool tie = false;
+    int tie = 0;
 
     for (i = 0; i < points->count; i++) {
         int dist = abs(pos.r - points->items[i].r) + abs(pos.c - points->items[i].c);
         if (dist < min_dist) {
             min_dist = dist;
             closest_point = 'a' + i;
-            tie = false;
+            tie = 0;
         } else if (dist == min_dist) {
-            tie = true;
+            tie = 1;
         }
     }
 
