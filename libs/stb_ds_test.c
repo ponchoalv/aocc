@@ -33,6 +33,11 @@ typedef struct MapStr
     int value;
 } MapStr;
 
+typedef struct SetStr
+{
+    char *key;
+} SetStr;
+
 typedef char **StringArray;
 typedef Point *Points;
 typedef int *Numbers;
@@ -46,6 +51,7 @@ int main(void)
     StringArray sfromslice = NULL;
     MapStr *valueMapStr = NULL;
     Map *valueMap = NULL;
+    SetStr *sets = NULL;
     char *poped;
     Arena arena = arena_create(mega_byte * 1);
     Points ps = NULL;
@@ -75,6 +81,17 @@ int main(void)
     // stbds_hmput(map, p, 1);
 
     // stbds_hmput(map, p, 23);
+
+    shinit(sets, &arena);
+
+    shputs(sets, "hola");
+    shputs(sets, "chau");
+    shputs(sets, "pepe");
+
+    printf("does hola exists: %s\n", shgeti(sets, "hola") == -1 ? "no" : "yes");
+    printf("does chau exists: %s\n", shgeti(sets, "chau") == -1 ? "no" : "yes");
+    printf("does pepe exists: %s\n", shgeti(sets, "pepe") == -1 ? "no" : "yes");
+    printf("does notexists exists?  %s\n", shgeti(sets, "notexists") ? "no" : "yes");
 
     bhinit(map, &arena);
 

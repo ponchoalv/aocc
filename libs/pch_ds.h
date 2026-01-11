@@ -91,14 +91,18 @@ and a free (if you don't care about freeing within the arena you could pass
 #define bhfree pch_bhfree
 #define bhput pch_bhput
 #define shput pch_shput
+#define bhputs pch_bhputs
+#define shputs pch_shputs
 #define bhget pch_bhget
 #define shget pch_shget
 #define bhgetp pch_bhgetp
 #define shgetp pch_shgetp
 #define bhgetvp pch_bhgetvp
 #define shgetvp pch_shgetvp
-#define shgeti pch_bhgeti
-#define bhgeti pch_shgeti
+#define bhgetkp pch_bhgetkp
+#define shgetkp pch_shgetkp
+#define shgeti pch_shgeti
+#define bhgeti pch_bhgeti
 #define bhdel pch_bhdel
 #define shdel pch_shdel
 #define mlen pch_mlen
@@ -299,10 +303,20 @@ typedef struct
      (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)), (PCH_MAP_BINARY_MODE))),                                \
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
 
+#define pch_bhputs(da, k)                                                                                              \
+    ((pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_BINARY_MODE), pch_arr_arena(da))),                                \
+     (pch_map_put_impl((da), &(k), sizeof(*(da)), sizeof((k)), (PCH_MAP_BINARY_MODE))),                                \
+     ((da)[pch_map_current(da)].key = (k)))
+
 #define pch_shput(da, k, v)                                                                                            \
     (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_STRING_MODE), pch_arr_arena(da)),                                  \
      pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)), (PCH_MAP_STRING_MODE)),                                   \
      ((da)[pch_map_current(da)].key = (k)), ((da)[pch_map_current(da)].value = (v)))
+
+#define pch_shputs(da, k)                                                                                              \
+    (pch_mres((da), pch_arr_count(da) + 1, (PCH_MAP_STRING_MODE), pch_arr_arena(da)),                                  \
+     pch_map_put_impl((da), (k), sizeof(*(da)), sizeof((k)), (PCH_MAP_STRING_MODE)),                                   \
+     ((da)[pch_map_current(da)].key = (k)))
 
 #define pch_mres(da, len, mode, arena)                                                                                 \
     (!(da) || PCH_MAP_GROW_CHECK(da)                                                                                   \
@@ -325,6 +339,11 @@ typedef struct
      (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)),                                                \
       ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
 
+#define pch_bhgetkp(da, k)                                                                                             \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)),                                                \
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].key : &(da)[(0)].key))))
+
 /* String Get: k is the char* */
 #define pch_shget(da, k)                                                                                               \
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
@@ -339,6 +358,11 @@ typedef struct
     (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
      (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
       ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
+
+#define pch_shgetkp(da, k)                                                                                             \
+    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
+     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
+      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].key : &(da)[(0)].key))))
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
