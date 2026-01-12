@@ -64,7 +64,7 @@ static int solve_part1(FILE *file)
     {
         maxy = INT_MIN;
         miny = INT_MAX;
-        arrforeach(i, pv, pvs)
+        for (i = 0; i < arrlen(pvs); i++)
         {
             pvs[i].p.x += pvs[i].v.x;
             pvs[i].p.y += pvs[i].v.y;
