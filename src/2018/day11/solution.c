@@ -33,6 +33,12 @@ typedef struct PointMap
     int value;
 } PointMap;
 
+typedef struct PM
+{
+    Point key;
+    int value;
+} PM;
+
 #define WIDTH 300
 #define HEIGHT 300
 #define SERIAL 1955
@@ -186,63 +192,54 @@ int solve_part2(void)
     return result;
 }
 
-int solve_part2(void)
+int solve_part2_summed_area_table(void)
 {
-    pthread_t threads[WIDTH];
-    int result = 0;
-    // PointMap *grid = NULL;
+    Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
 
-    int maxidx = 0;
-    int i = 0;
-    void *retval;
-    PointMap *curr;
-
+    int result = INT_MIN;
+    int x = 0, y = 0;
     PointMap currentMax = {0};
+    PM *grid = NULL;
+    PM val = {0};
+    size_t i = 0;
 
     currentMax.key.x = 0;
     currentMax.key.y = 0;
-    currentMax.size = 0;
     currentMax.value = INT_MIN;
 
-    for (maxidx = 0; maxidx < WIDTH; maxidx++)
+    bhinit(grid, &arena);
+
+    for (y = 1; y <= WIDTH; y++)
     {
-        if (pthread_create(&threads[maxidx], NULL, worker, (void *)(long)maxidx) != 0)
+        for (x = 1; x <= HEIGHT; x++)
         {
-            perror("Thread creation failed");
-            return 1;
-        }
-    }
+            Point p;
+            int x1, y1;
+            int sum = 0;
 
-    for (i = WIDTH - 1; i >= 0; i--)
-    {
-        /* * pthread_join takes the thread ID and a pointer to a void* * where the return value will be stored.
-         */
-        if (pthread_join(threads[i], &retval) != 0)
-        {
-            perror("Thread join failed");
-            return 1;
-        }
-
-        /* Convert the void* back to an int* */
-        curr = (PointMap *)retval;
-
-        if (curr != NULL)
-        {
-            /* Check for Max */
-            if (curr->value > currentMax.value)
+            for (x1 = x; x1 >= 0; x1--)
             {
-                currentMax.value = curr->value;
-                currentMax.size = curr->size;
-                currentMax.key.x = curr->key.x;
-                currentMax.key.y = curr->key.y;
+                for (y1 = y; y1 >= 0; y1--)
+                {
+                    sum += (((((((x1 + 10) * y1)) + SERIAL) * (x1 + 10)) % 1000) / 100) - 5;
+                }
             }
 
-            /* CRITICAL: We must free the memory the thread allocated */
-            free(curr);
+            p.x = x;
+            p.y = y;
+
+            bhput(grid, p, sum);
+            if (sum > result)
+                result = sum;
         }
     }
 
-    printf("Result part 1: (%d,%d,%d) -> %d\n", currentMax.key.x, currentMax.key.y, currentMax.size, currentMax.value);
+    arrforeach(i, val, grid)
+    {
+        printf("pos (%d,%d) -> (%d)\n", val.key.x, val.key.y, val.value);
+    }
+
+    printf("Result part 2b: (%d,%d) -> %d\n", currentMax.key.x, currentMax.key.y, currentMax.value);
     return result;
 }
 
@@ -270,7 +267,8 @@ int main(void)
     /* Reset file pointer for part 2 */
 
     /* Solve part 2 */
-    part2_result = solve_part2();
+    // part2_result = solve_part2();
+    part2_result = solve_part2_summed_area_table();
     gettimeofday(&end, NULL);
 
     /* Calculate time */
