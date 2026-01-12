@@ -239,27 +239,19 @@ struct SetItem
         if ((var)->key.size)
 #endif
 
-
-#ifndef BOOL_H_
-#define BOOL_H_
-  #define bool int
-  #define false 0
-  #define true 1
-#endif
-
 /* Public API functions */
 Set set_create(Arena *arena);
-bool set_insert(Set *self, const void *key, long size);
-bool set_remove(Set *self, const void *key, long size);
-bool set_find(const Set *self, const void *key, long size);
+int set_insert(Set *self, const void *key, long size);
+int set_remove(Set *self, const void *key, long size);
+int set_find(const Set *self, const void *key, long size);
 Set set_clone(const Set *self, Arena *arena);
 SetItem *set_items(const Set *self, Arena *arena);
 Set set_union(const Set *self, const Set *other, Arena *arena);
 Set set_intersection(const Set *self, const Set *other, Arena *arena);
 Set set_difference(const Set *self, const Set *other, Arena *arena);
 Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena);
-bool set_is_subset(const Set *self, const Set *other);
-bool set_is_superset(const Set *self, const Set *other);
+int set_is_subset(const Set *self, const Set *other);
+int set_is_superset(const Set *self, const Set *other);
 void set_reset(Set *self);
 
 #endif /* SET_H_ */
@@ -296,7 +288,7 @@ static uint64_t x__set_hash_fnv1a(const char *key, long size)
     return hash;
 }
 
-static bool x__set_key_equals(const SetItem *item, const void *key, long size)
+static int x__set_key_equals(const SetItem *item, const void *key, long size)
 {
     return item->key.size == size && !memcmp(item->key.data, key, size);
 }
@@ -312,10 +304,10 @@ static void x__set_item_init(const Set *self, SetItem *item, const void *key, lo
  * @param self Pointer to a set
  * @param key Pointer to the key data
  * @param size Size of the key data in bytes (optional)
- * @return `true` if the key is newly added, or `false` if it already exists
+ * @return `1` if the key is newly added, or `0` if it already exists
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-bool set_insert(Set *self, const void *key, long size)
+int set_insert(Set *self, const void *key, long size)
 {
     SetItem **item;
     uint64_t hash;
@@ -334,7 +326,7 @@ bool set_insert(Set *self, const void *key, long size)
         }
         if (x__set_key_equals(*item, key, size))
         {
-            return false;
+            return 0;
         }
         item = &(*item)->child[hash >> set_branch_select];
     }
@@ -349,7 +341,7 @@ bool set_insert(Set *self, const void *key, long size)
     }
     x__set_item_init(self, *item, key, size);
     self->length += 1;
-    return true;
+    return 1;
 }
 
 /**
@@ -357,10 +349,10 @@ bool set_insert(Set *self, const void *key, long size)
  * @param self Pointer to a set
  * @param key Pointer to the key data
  * @param size Size of the key data in bytes (optional)
- * @return `true` if the key is successfully removed, or `false` if it is not found
+ * @return `1` if the key is successfully removed, or `0` if it is not found
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-bool set_remove(Set *self, const void *key, long size)
+int set_remove(Set *self, const void *key, long size)
 {
     SetItem *item;
     uint64_t hash;
@@ -376,11 +368,11 @@ bool set_remove(Set *self, const void *key, long size)
         {
             item->key.size = 0;
             self->length -= 1;
-            return true;
+            return 1;
         }
         item = item->child[hash >> set_branch_select];
     }
-    return false;
+    return 0;
 }
 
 /**
@@ -388,10 +380,10 @@ bool set_remove(Set *self, const void *key, long size)
  * @param self Pointer to a set
  * @param key Pointer to the key data
  * @param size Size of the key data in bytes (optional)
- * @return `true` if the key exists, or `false` if it is not found
+ * @return `1` if the key exists, or `0` if it is not found
  * @note If `size == 0`, `key` is assumed to be a null-terminated string
  */
-bool set_find(const Set *self, const void *key, long size)
+int set_find(const Set *self, const void *key, long size)
 {
     SetItem *item;
     uint64_t hash;
@@ -404,11 +396,11 @@ bool set_find(const Set *self, const void *key, long size)
     {
         if (x__set_key_equals(item, key, size))
         {
-            return true;
+            return 1;
         }
         item = item->child[hash >> set_branch_select];
     }
-    return false;
+    return 0;
 }
 
 /**
@@ -547,28 +539,28 @@ Set set_symmetric_difference(const Set *self, const Set *other, Arena *arena)
  * @brief Check if one set is a subset of another
  * @param self Pointer to a set
  * @param other Pointer to another set
- * @return `true` if all items in the first set are also in the second, or `false` otherwise
+ * @return `1` if all items in the first set are also in the second, or `0` otherwise
  */
-bool set_is_subset(const Set *self, const Set *other)
+int set_is_subset(const Set *self, const Set *other)
 {
     SetItem *item;
     set_foreach(item, self)
     {
         if (!set_find(other, item->key.data, item->key.size))
         {
-            return false;
+            return 0;
         }
     }
-    return true;
+    return 1;
 }
 
 /**
  * @brief Check if one set is a superset of another
  * @param self Pointer to a set
  * @param other Pointer to another set
- * @return `true` if all items in the second set are also in the first, or `false` otherwise
+ * @return `1` if all items in the second set are also in the first, or `0` otherwise
  */
-bool set_is_superset(const Set *self, const Set *other)
+int set_is_superset(const Set *self, const Set *other)
 {
     return set_is_subset(other, self);
 }
