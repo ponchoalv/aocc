@@ -11,6 +11,9 @@
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 
+#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
+#define PCH_FREE(A, P) ((void)0)
+
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 

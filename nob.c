@@ -186,7 +186,7 @@ bool build_and_run_day(int year, int day, const char *input_file)
     char exe_file[512];
     char default_input[512];
     char old_input[512];
-    bool use_old_structure = false;
+    // bool use_old_structure = false;
 
     snprintf(year_str, sizeof(year_str), "%d", year);
     snprintf(day_str, sizeof(day_str), "day_%d", day);
@@ -201,11 +201,11 @@ bool build_and_run_day(int year, int day, const char *input_file)
     // Check if new structure exists, if not check old structure
     if (nob_file_exists(src_file))
     {
-        use_old_structure = false;
+        // use_old_structure = false;
     }
     else if (nob_file_exists(old_src_file))
     {
-        use_old_structure = true;
+        // use_old_structure = true;
         strcpy(src_file, old_src_file);
         strcpy(default_input, old_input);
     }
@@ -230,9 +230,10 @@ bool build_and_run_day(int year, int day, const char *input_file)
     nob_cmd_append(&cmd, "clang");
     nob_cc_flags(&cmd);
     nob_cmd_append(&cmd, "-std=gnu89");
-    nob_cmd_append(&cmd, "-g");
+    nob_cmd_append(&cmd, "-pthread");
+    // nob_cmd_append(&cmd, "-g");
     nob_cmd_append(&cmd, "-Wpedantic");
-    // nob_cmd_append(&cmd, "-O3");
+    nob_cmd_append(&cmd, "-O3");
     nob_cmd_append(&cmd, "-I" LIBS);
 
     // Add GSL flags for specific days that need it

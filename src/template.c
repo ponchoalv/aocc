@@ -6,10 +6,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#include <sys/time.h>
 
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
+
+#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
+#define PCH_FREE(A, P) ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
@@ -93,7 +96,7 @@ int main(int argc, char **argv)
 {
     const char *filename;
     FILE *file;
-    clock_t start, end;
+    struct timeval start, end;
     double time_spent;
     int part1_result, part2_result;
 
@@ -117,7 +120,7 @@ int main(int argc, char **argv)
     }
 
     /* Solve part 1 */
-    start = clock();
+    gettimeofday(&start, NULL);
     part1_result = solve_part1(file);
 
     /* Reset file pointer for part 2 */
@@ -125,12 +128,13 @@ int main(int argc, char **argv)
 
     /* Solve part 2 */
     part2_result = solve_part2(file);
-    end = clock();
+    gettimeofday(&end, NULL);
 
     fclose(file);
 
     /* Calculate time */
-    time_spent = ((double)(end - start)) * 1000.0 / CLOCKS_PER_SEC;
+    time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
+    time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
 
     /* Print results */
     if (part1_result >= 0 && part2_result >= 0)
