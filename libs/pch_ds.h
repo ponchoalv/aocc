@@ -342,55 +342,28 @@ typedef struct
          : (da))
 
 /* Binary Get: k is passed by address */
-#define pch_bhget(da, k)                                                                                               \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
-      (pch_map_current(da) > -1 ? (da)[pch_map_current(da)].value : (da)[(0)].value)))
+#define pch_bhget(da, k) ((da)[pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE))].value)
 
-#define pch_bhgetp(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)),                                       \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
+#define pch_bhgetp(da, k) (&(da)[(pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)))])
 
-#define pch_bhgetvp(da, k)                                                                                             \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)),                                                \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
+#define pch_bhgetvp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE))].value)
 
-#define pch_bhgetkp(da, k)                                                                                             \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)),                                                \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].key : &(da)[(0)].key))))
+#define pch_bhgetkp(da, k) (&(da)[(pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)))].key)
 
 /* String Get: k is the char* */
-#define pch_shget(da, k)                                                                                               \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)), ((da)[pch_map_current(da)].value)))
+#define pch_shget(da, k) (((da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value))
 
-#define pch_shgetp(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)] : &(da)[(0)]))))
+#define pch_shgetp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))])
 
-#define pch_shgetvp(da, k)                                                                                             \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].value : &(da)[(0)].value))))
+#define pch_shgetvp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value)
 
-#define pch_shgetkp(da, k)                                                                                             \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)),                                                \
-      ((pch_map_current(da) > -1 ? &(da)[pch_map_current(da)].key : &(da)[(0)].key))))
+#define pch_shgetkp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].key)
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
-#define pch_bhgeti(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_BINARY_MODE), (pch_arr_arena(da))),                              \
-     (pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE))))
+#define pch_bhgeti(da, k) ((pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE))))
 
-#define pch_shgeti(da, k)                                                                                              \
-    (pch_mres((da), (pch_arr_count(da) + 1), (PCH_MAP_STRING_MODE), (pch_arr_arena(da))),                              \
-     pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE)))
+#define pch_shgeti(da, k) ((pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))))
 
 #define pch_mempty(da) (pch_arr_count(da) == 0)
 
@@ -422,7 +395,6 @@ void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena)
 void *pch_da_clone(void *from, void *to, size_t item_size, void *arena);
 void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena);
 int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, int mode);
-void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode);
 void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysize, int mode);
 
 #endif /* INCLUDE_PCH_DS_H_ */
@@ -828,10 +800,6 @@ void *pch_map_grow(void *da, size_t item_size, size_t needed, size_t keysize, in
 
     return new_da;
 }
-void pch_map_find(void *da, const void *key, size_t item_size, size_t keysize, int mode)
-{
-    pch_map_current(da) = pch_map_find_i(da, key, item_size, keysize, mode);
-}
 
 int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, int mode)
 {
@@ -840,7 +808,10 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
     size_t hash, mask, idx;
 
     if (!da)
+    {
+        pch_map_current(da) = -1;
         return -1;
+    }
 
     h = PCH_DS_HDR(da);
     slots = PCH_MAP_SLOTS(da);
@@ -856,11 +827,13 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
             if (pch_is_key_equal(da, key, item_size, keysize, mode, slots[idx].index))
             {
                 // printf("found at index %d\n", slots[idx].index);
+                pch_map_current(da) = slots[idx].index;
                 return slots[idx].index;
             }
         }
         idx = (idx + 1) & mask;
     }
+    pch_map_current(da) = -1;
     return -1;
 }
 
