@@ -39,6 +39,12 @@ typedef struct PM
     int value;
 } PM;
 
+typedef struct pData
+{
+    int maxidx;
+    PM *map;
+} pData;
+
 #define WIDTH 300
 #define HEIGHT 300
 #define SERIAL 1955
@@ -188,20 +194,67 @@ int solve_part2(void)
         }
     }
 
-    printf("Result part 1: (%d,%d,%d) -> %d\n", currentMax.key.x, currentMax.key.y, currentMax.size, currentMax.value);
+    printf("Result part 2: (%d,%d,%d) -> %d\n", currentMax.key.x, currentMax.key.y, currentMax.size, currentMax.value);
     return result;
+}
+
+void *worker2(void *arg)
+{
+
+    pData *data = (pData *)arg;
+    int x = 0, y = 0;
+    int sum = 0;
+    PointMap *result = (PointMap *)malloc(sizeof(PointMap));
+
+    result->key.x = 0;
+    result->key.y = 0;
+    result->size = 0;
+    result->value = INT_MIN;
+
+    for (y = 1; y <= WIDTH - data->maxidx; y++)
+    {
+        for (x = 1; x <= HEIGHT - data->maxidx; x++)
+        {
+            int ltc = 0;
+            int rtc = 0;
+            int lbc = 0;
+            int rbc = 0;
+
+            sum = 0;
+            ltc = data->map[((y - 1) * WIDTH) + (x - 1)].value;
+            rtc = data->map[((y - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
+            rbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
+            lbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + (x - 1)].value;
+
+            sum = ltc + rbc - rtc - lbc;
+
+            if (sum > result->value)
+            {
+                result->value = sum;
+                result->size = data->maxidx;
+                result->key.x = x;
+                result->key.y = y;
+            }
+        }
+    }
+    free(data);
+    return (void *)result;
 }
 
 int solve_part2_summed_area_table(void)
 {
     Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
+    pthread_t threads[WIDTH];
 
-    int result = INT_MIN;
     int x = 0, y = 0;
+    int x1 = 0, y1 = 0;
     PointMap currentMax = {0};
     PM *grid = NULL;
-    PM val = {0};
-    size_t i = 0;
+    int maxidx = 0;
+    int sum = 0;
+    Point p = {0};
+    void *retval;
+    PointMap *curr;
 
     currentMax.key.x = 0;
     currentMax.key.y = 0;
@@ -213,34 +266,69 @@ int solve_part2_summed_area_table(void)
     {
         for (x = 1; x <= HEIGHT; x++)
         {
-            Point p;
-            int x1, y1;
-            int sum = 0;
+            sum = 0;
+            p.x = x;
+            p.y = y;
 
             for (x1 = x; x1 >= 0; x1--)
             {
                 for (y1 = y; y1 >= 0; y1--)
                 {
-                    sum += (((((((x1 + 10) * y1)) + SERIAL) * (x1 + 10)) % 1000) / 100) - 5;
+                    sum += ((((((((x - x1) + 10) * (y - y1))) + SERIAL) * ((x - x1) + 10)) % 1000) / 100) - 5;
                 }
             }
 
-            p.x = x;
-            p.y = y;
-
             bhput(grid, p, sum);
-            if (sum > result)
-                result = sum;
         }
     }
 
-    arrforeach(i, val, grid)
+    for (maxidx = 0; maxidx < WIDTH; maxidx++)
     {
-        printf("pos (%d,%d) -> (%d)\n", val.key.x, val.key.y, val.value);
+        pData *data = malloc(sizeof(pData));
+        data->maxidx = maxidx;
+        data->map = grid;
+
+        if (pthread_create(&threads[maxidx], NULL, worker2, (void *)(data)) != 0)
+        {
+            perror("Thread creation failed");
+            return 1;
+        }
     }
 
-    printf("Result part 2b: (%d,%d) -> %d\n", currentMax.key.x, currentMax.key.y, currentMax.value);
-    return result;
+    for (x = WIDTH - 1; x >= 0; x--)
+    {
+        /* * pthread_join takes the thread ID and a pointer to a void* * where the return value will be stored.
+         */
+        if (pthread_join(threads[x], &retval) != 0)
+        {
+            perror("Thread join failed");
+            return 1;
+        }
+
+        /* Convert the void* back to an int* */
+        curr = (PointMap *)retval;
+
+        if (curr != NULL)
+        {
+            /* Check for Max */
+            if (curr->value > currentMax.value)
+            {
+                currentMax.value = curr->value;
+                currentMax.size = curr->size;
+                currentMax.key.x = curr->key.x;
+                currentMax.key.y = curr->key.y;
+            }
+
+            /* CRITICAL: We must free the memory the thread allocated */
+            free(curr);
+        }
+    }
+
+    // Result part 2: (231,108,14) -> 171
+    printf("Result part 2b: (%d,%d,%d) -> %d\n", currentMax.key.x + 1, currentMax.key.y + 1, currentMax.size,
+           currentMax.value);
+    arena_destroy(&arena);
+    return currentMax.value;
 }
 
 /* Print formatted solution */
