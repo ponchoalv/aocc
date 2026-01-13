@@ -49,11 +49,11 @@ static int solve_part1(FILE *file)
     PV pv;
     PV *pvs = NULL;
     PSet *pts = NULL;
-    Point p;
+    char *grid =NULL;
     size_t i;
-    int allpos = 0;
     int minx = INT_MAX, miny = INT_MAX, maxx = INT_MIN, maxy = INT_MIN;
     int x = 0, y = 0;
+    int height = 0, width = 0;
 
     arrinit(pvs, &arena);
     bhinit(pts, &arena);
@@ -63,7 +63,7 @@ static int solve_part1(FILE *file)
         arrpush(pvs, pv);
     }
 
-    while (!allpos)
+    while (1)
     {
         maxy = INT_MIN;
         miny = INT_MAX;
@@ -93,30 +93,29 @@ static int solve_part1(FILE *file)
     }
 
     printf("minx: %d, maxx: %d, miny: %d, maxy: %d\n", minx, maxx, miny, maxy);
+    height = maxy - miny;
+    width = maxx - minx;
 
-    for (y = miny; y <= maxy; y++)
+    grid = arena_malloc(&arena, sizeof(char) * height * width, sizeof(void *));
+
+    for (y = 0; y <= maxy-miny; y++)
     {
-        for (x = minx; x <= maxx; x++)
+        for (x = 0; x <= maxx-minx; x++)
         {
-            p.x = x;
-            p.y = y;
-            bhput(pts, p, '.');
+            grid[y*width+x]= '.';
         }
     }
 
     arrforeach(i, pv, pvs)
     {
-        bhput(pts, pv.p, '#');
+        grid[(pv.p.y - miny) * width + (pv.p.x - minx)] = '#';
     }
 
-    for (y = miny; y <= maxy; y++)
+    for (y = 0; y <= maxy-miny; y++)
     {
-        for (x = minx; x <= maxx; x++)
+        for (x = 0; x <= maxx-minx; x++)
         {
-            p.x = x;
-            p.y = y;
-
-            printf("%c", bhget(pts, p));
+            printf("%c", grid[(y*width+x)]);
         }
         printf("\n");
     }
