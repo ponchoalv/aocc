@@ -204,6 +204,7 @@ void *worker2(void *arg)
     pData *data = (pData *)arg;
     int x = 0, y = 0;
     int sum = 0;
+    /* Point p = {0}; */
     PointMap *result = (PointMap *)malloc(sizeof(PointMap));
 
     result->key.x = 0;
@@ -215,6 +216,7 @@ void *worker2(void *arg)
     {
         for (x = 1; x <= HEIGHT - data->maxidx; x++)
         {
+
             int ltc = 0;
             int rtc = 0;
             int lbc = 0;
@@ -225,6 +227,18 @@ void *worker2(void *arg)
             rtc = data->map[((y - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
             rbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
             lbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + (x - 1)].value;
+            /* p.x = x; */
+            /* p.y = y; */
+            /* ltc = bhget(data->map, p); */
+
+            /* p.x += data->maxidx; */
+            /* rtc = bhget(data->map, p); */
+
+            /* p.y += data->maxidx; */
+            /* rbc = bhget(data->map, p); */
+
+            /* p.x -= data->maxidx; */
+            /* lbc = bhget(data->map, p); */
 
             sum = ltc + rbc - rtc - lbc;
 
@@ -355,7 +369,7 @@ int main(void)
     /* Reset file pointer for part 2 */
 
     /* Solve part 2 */
-    // part2_result = solve_part2();
+    /* part2_result = solve_part2(); */
     part2_result = solve_part2_summed_area_table();
     gettimeofday(&end, NULL);
 
