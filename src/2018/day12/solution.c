@@ -22,9 +22,9 @@
 #define PCH_DS_IMPLEMENTATION
 #include "../../../libs/pch_ds.h"
 
-#define SetBit(A, k) (A[(k) / 32U] |= (1U << ((k) % 32U)))
-#define ClearBit(A, k) (A[(k) / 32U] &= ~(1U << ((k) % 32U)))
-#define TestBit(A, k) (A[(k) / 32U] & (1U << ((k) % 32U)))
+/* #define SetBit(A, k) (A[(k) / 32U] |= (1U << ((k) % 32U))) */
+/* #define ClearBit(A, k) (A[(k) / 32U] &= ~(1U << ((k) % 32U))) */
+/* #define TestBit(A, k) (A[(k) / 32U] & (1U << ((k) % 32U))) */
 
 /* Problem-specific data structures */
 typedef struct
@@ -38,15 +38,15 @@ static int solve_part1(FILE *file);
 static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 
-static void print_bits(unsigned int *bits, size_t len)
-{
-    size_t i = 0;
-    for (i = 0; i < len; i++)
-    {
-        printf("%c", TestBit(bits, i) ? '#' : '.');
-    }
-    printf("\n");
-}
+/* static void print_bits(unsigned int *bits, size_t len) */
+/* { */
+/*     size_t i = 0; */
+/*     for (i = 0; i < len; i++) */
+/*     { */
+/*         printf("%c", TestBit(bits, i) ? '#' : '.'); */
+/*     } */
+/*     printf("\n"); */
+/* } */
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
@@ -59,15 +59,17 @@ static int solve_part1(FILE *file)
     // Rules r = {0};
     size_t linecap = 0;
     ssize_t linelen;
-    unsigned int *bits = arena_malloc(&arena, sizeof(*bits) * 8, sizeof(void *));
-    unsigned int *temp_bits = arena_malloc(&arena, sizeof(*bits) * 8, sizeof(void *));
-    int bitslen = 0;
-    size_t i = 0, j = 0;
-    size_t k = 0;
+    char *bits = NULL;
+    char *temp_bits = NULL;
+    size_t i = 0, j = 0, bitslen = 0, k = 0;
+    int x = 0;
+    int total_left = 0;
     int val = 0;
     int parsing_rules = 0;
 
     shinit(rules, &arena);
+    arrinit(bits, &arena);
+    arrinit(temp_bits, &arena);
 
     while ((linelen = getline(&line, &linecap, file)) > 0)
     {
@@ -82,11 +84,7 @@ static int solve_part1(FILE *file)
             {
                 if (line[i] == '.' || line[i] == '#')
                 {
-                    if (line[i] == '#')
-                    {
-                        SetBit(bits, bitslen);
-                    }
-                    bitslen++;
+                    arrpush(bits, line[i]);
                 }
                 if (line[i] == '\n')
                     parsing_rules = 1;
@@ -94,6 +92,7 @@ static int solve_part1(FILE *file)
         }
         else
         {
+
             buff = line;
             while (!isspace(*buff++))
                 ;
@@ -111,7 +110,8 @@ static int solve_part1(FILE *file)
 
         // fwrite(line, linelen, 1, stdout);
     }
-
+    // arrpush(bits, '\0');
+    // printf("the bits are: %s\n", bits);
     // arrforeach(k, r, rules)
     // {
     //     printf("rule %s have pot %c\n", r.key, r.value);
@@ -119,6 +119,7 @@ static int solve_part1(FILE *file)
 
     temp_key = NULL;
     arrinit(temp_key, &arena);
+    bitslen = arrlen(bits);
 
     for (j = 0; j < 20; j++)
     {
@@ -126,65 +127,94 @@ static int solve_part1(FILE *file)
         size_t add_left = 0;
         size_t add_right = 0;
 
-        if (TestBit(bits, 0))
+        if (bits[0] == '#')
         {
             add_left = 3;
         }
-        else if (TestBit(bits, 1))
+        if (bits[1] == '#')
         {
             add_left = 2;
         }
-        // else if (TestBit(bits, 2))
-        // {
-        //     add_left = 1;
-        // }
+        else if (bits[2] == '#')
+        {
+            add_left = 1;
+        }
 
-        if (TestBit(bits, bitslen - 1))
+        total_left += (int)add_left > 2 ? 3 : 0;
+
+        if (bits[bitslen - 1] == '#')
         {
             add_right = 3;
         }
-        else if (TestBit(bits, bitslen - 2))
+        else if (bits[bitslen - 2] == '#')
         {
             add_right = 2;
         }
-        else if (TestBit(bits, bitslen - 3))
+        else if (bits[bitslen - 3] == '#')
         {
             add_right = 1;
         }
 
         new_len = new_len + add_left + add_right;
 
-        temp_bits = memset(temp_bits, 0, new_len);
-        for (i = 0; i < (size_t)bitslen; i++)
+        arrclear(temp_bits);
+        for (i = 0; i < add_left; i++)
         {
-            if (TestBit(bits, i))
-                SetBit(temp_bits, i + add_left);
+            arrpush(temp_bits, '.');
+        }
+        for (i = 0; i < bitslen; i++)
+        {
+            arrpush(temp_bits, bits[i]);
+        }
+        for (i = 0; i < add_right; i++)
+        {
+            arrpush(temp_bits, '.');
         }
 
-        print_bits(temp_bits, new_len);
-        bits = memset(bits, 0, new_len);
-        for (i = 2; i < new_len; i++)
+        // print_bits(temp_bits, new_len);
+        // bits = memset(bits, 0, new_len);
+        arrclear(bits);
+        for (i = 0; i < add_left; i++)
+        {
+            arrpush(bits, '.');
+        }
+        for (i = 2; i < new_len - 2; i++)
         {
             arrclear(temp_key);
             for (k = 0; k < 5; k++)
             {
-                arrpush(temp_key, TestBit(temp_bits, (i - 2 + k)) ? '#' : '.');
+                arrpush(temp_key, temp_bits[(i - 2 + k)]);
             }
             arrpush(temp_key, '\0');
             printf("%s\n", temp_key);
             if ((val = shgeti(rules, temp_key)) > -1 && rules[val].value == '#')
             {
                 printf("bit its being set\n");
-                SetBit(bits, i);
+                arrpush(bits, '#');
             }
             else
             {
-                // printf("no matching rule found for key %s\n", temp_key);
+                arrpush(bits, '.');
             }
         }
-        print_bits(bits, new_len);
+        for (i = 0; i < add_right; i++)
+        {
+            arrpush(bits, '.');
+        }
+        arrpush(bits, '\0');
+        printf("%s\n", bits);
+        arrpop(bits);
         printf("----------\n");
-        bitslen = new_len;
+        bitslen = arrlen(bits);
+    }
+
+    printf("total left %d\n", total_left);
+
+    for (x = 0; x < (int)arrlen(bits); x++)
+    {
+        val = x - (total_left ? total_left - 1 : 0);
+        if (bits[x] == '#')
+            result += val;
     }
 
     for (k = 0; k < arrlen(rules); k++)
@@ -248,7 +278,8 @@ int main(int argc, char **argv)
     else
     {
         /* Default to input.txt in the same directory as this solution */
-        filename = "/Users/alfonso.alvarez/github/ponchoalv/aocc/src/2018/day12/example.txt";
+        filename = "/Users/alfonso.alvarez/github/ponchoalv/aocc/src/2018/day12/"
+                   "example.txt";
     }
 
     /* Open input file */
@@ -287,5 +318,5 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    return 1;
+    return 0;
 }
