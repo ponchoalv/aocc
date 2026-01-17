@@ -56,7 +56,6 @@ static int solve_part1(FILE *file)
     char *buff = NULL;
     char *temp_key = NULL;
     Rules *rules = NULL;
-    // Rules r = {0};
     size_t linecap = 0;
     ssize_t linelen;
     char *bits = NULL;
@@ -76,7 +75,6 @@ static int solve_part1(FILE *file)
         int len = strlen(line);
         if (isspace(line[0]))
             continue;
-        // printf("%s", line);
         if (!parsing_rules)
         {
 
@@ -104,28 +102,14 @@ static int solve_part1(FILE *file)
                 ;
 
             shput(rules, temp_key, *buff);
-
-            // printf("the key is %s and the value is %c\n", temp_key, *buff);
         }
-
-        // fwrite(line, linelen, 1, stdout);
     }
-    // arrpush(bits, '\0');
-    // printf("the bits are: %s\n", bits);
-    // arrforeach(k, r, rules)
-    // {
-    //     printf("rule %s have pot %c\n", r.key, r.value);
-    // }
 
     temp_key = NULL;
     arrinit(temp_key, &arena);
     bitslen = arrlen(bits);
 
-    /* arrpush(bits, '\0'); */
-    /* printf("bits: %s\n", bits); */
-    /* arrpop(bits); */
-
-    for (j = 0; j < 50000000000; j++)
+    for (j = 0; j < 20; j++)
     {
         size_t new_len = bitslen;
         size_t add_left = 0;
@@ -142,11 +126,6 @@ static int solve_part1(FILE *file)
         else if (bits[2] == '#')
         {
             add_left = 1;
-        }
-
-        if (j == 0)
-        {
-            /* printf("the add_left is %zu\n", add_left); */
         }
 
         total_left += add_left;
@@ -180,16 +159,8 @@ static int solve_part1(FILE *file)
             arrpush(temp_bits, '.');
         }
 
-        // print_bits(temp_bits, new_len);
-        // bits = memset(bits, 0, new_len);
-        /* arrpush(temp_bits, '\0'); */
-        /* printf("temp_bits: %s\n", temp_bits); */
-        /* arrpop(temp_bits); */
         arrclear(bits);
-        /* for (i = 0; i < add_left; i++) */
-        /* { */
-        /*     arrpush(bits, '.'); */
-        /* } */
+
         for (i = 0; i < new_len; i++)
         {
             if (i < 2 || i > new_len - 2)
@@ -202,11 +173,11 @@ static int solve_part1(FILE *file)
             {
                 arrpush(temp_key, temp_bits[(i - 2 + k)]);
             }
+
             arrpush(temp_key, '\0');
-            /* printf("%s\n", temp_key); */
+
             if ((val = shgeti(rules, temp_key)) > -1 && rules[val].value == '#')
             {
-                /* printf("bit its being set\n"); */
                 arrpush(bits, '#');
             }
             else
@@ -214,15 +185,9 @@ static int solve_part1(FILE *file)
                 arrpush(bits, '.');
             }
         }
-        /* printf("----------\n"); */
-        /* arrpush(bits, '\0'); */
-        /* printf("bits: %s\n", bits); */
-        /* arrpop(bits); */
-        /* printf("----------\n"); */
+
         bitslen = arrlen(bits);
     }
-
-    /* printf("total left %d\n", total_left); */
 
     for (x = 0; x < (int)arrlen(bits); x++)
     {
@@ -233,7 +198,6 @@ static int solve_part1(FILE *file)
 
     for (k = 0; k < arrlen(rules); k++)
     {
-        /* printf("freeing '%s'\n", rules[k].key); */
         if (rules[k].key)
             free(rules[k].key);
     }
@@ -248,18 +212,160 @@ static int solve_part1(FILE *file)
 /* Part 2 implementation */
 static int solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
     int result = 0;
-    char line[256];
+    char *line = NULL;
+    char *buff = NULL;
+    char *temp_key = NULL;
+    Rules *rules = NULL;
+    size_t linecap = 0;
+    ssize_t linelen;
+    char *bits = NULL;
+    char *temp_bits = NULL;
+    size_t i = 0, j = 0, bitslen = 0, k = 0;
+    int x = 0;
+    int total_left = 0;
+    int val = 0;
+    int parsing_rules = 0;
 
-    /* TODO: Implement part 2 solution here */
+    shinit(rules, &arena);
+    arrinit(bits, &arena);
+    arrinit(temp_bits, &arena);
 
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
+    while ((linelen = getline(&line, &linecap, file)) > 0)
     {
-        /* TODO: Process each line */
-        result++;
+        int len = strlen(line);
+        if (isspace(line[0]))
+            continue;
+        if (!parsing_rules)
+        {
+
+            for (i = 0; i < (size_t)len; i++)
+            {
+                if (line[i] == '.' || line[i] == '#')
+                {
+                    arrpush(bits, line[i]);
+                }
+                if (line[i] == '\n')
+                    parsing_rules = 1;
+            }
+        }
+        else
+        {
+
+            buff = line;
+            while (!isspace(*buff++))
+                ;
+            buff--;
+            *buff = '\0';
+            buff++;
+            temp_key = strdup(line);
+            while (!isspace(*buff++))
+                ;
+
+            shput(rules, temp_key, *buff);
+        }
     }
+
+    temp_key = NULL;
+    arrinit(temp_key, &arena);
+    bitslen = arrlen(bits);
+
+    for (j = 0; j < 20; j++)
+    {
+        size_t new_len = bitslen;
+        size_t add_left = 0;
+        size_t add_right = 0;
+
+        if (bits[0] == '#')
+        {
+            add_left = 3;
+        }
+        else if (bits[1] == '#')
+        {
+            add_left = 2;
+        }
+        else if (bits[2] == '#')
+        {
+            add_left = 1;
+        }
+
+        total_left += add_left;
+
+        if (bits[bitslen - 1] == '#')
+        {
+            add_right = 3;
+        }
+        else if (bits[bitslen - 2] == '#')
+        {
+            add_right = 2;
+        }
+        else if (bits[bitslen - 3] == '#')
+        {
+            add_right = 1;
+        }
+
+        new_len = new_len + add_left + add_right;
+
+        arrclear(temp_bits);
+        for (i = 0; i < add_left; i++)
+        {
+            arrpush(temp_bits, '.');
+        }
+        for (i = 0; i < bitslen; i++)
+        {
+            arrpush(temp_bits, bits[i]);
+        }
+        for (i = 0; i < add_right; i++)
+        {
+            arrpush(temp_bits, '.');
+        }
+
+        arrclear(bits);
+
+        for (i = 0; i < new_len; i++)
+        {
+            if (i < 2 || i > new_len - 2)
+            {
+                arrpush(bits, '.');
+                continue;
+            }
+            arrclear(temp_key);
+            for (k = 0; k < 5; k++)
+            {
+                arrpush(temp_key, temp_bits[(i - 2 + k)]);
+            }
+
+            arrpush(temp_key, '\0');
+
+            if ((val = shgeti(rules, temp_key)) > -1 && rules[val].value == '#')
+            {
+                arrpush(bits, '#');
+            }
+            else
+            {
+                arrpush(bits, '.');
+            }
+        }
+
+        bitslen = arrlen(bits);
+    }
+
+    for (x = 0; x < (int)arrlen(bits); x++)
+    {
+        val = x - total_left;
+        if (bits[x] == '#')
+            result += val;
+    }
+
+    for (k = 0; k < arrlen(rules); k++)
+    {
+        if (rules[k].key)
+            free(rules[k].key);
+    }
+
+    if (line)
+        free(line);
 
     arena_destroy(&arena);
     return result;
