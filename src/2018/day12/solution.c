@@ -14,17 +14,13 @@
 #include <sys/time.h>
 
 #define ARENA_IMPLEMENTATION
-#include "../../../libs/arena.h"
+#include "arena.h"
 
 #define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
 #define PCH_FREE(A, P) ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
-#include "../../../libs/pch_ds.h"
-
-/* #define SetBit(A, k) (A[(k) / 32U] |= (1U << ((k) % 32U))) */
-/* #define ClearBit(A, k) (A[(k) / 32U] &= ~(1U << ((k) % 32U))) */
-/* #define TestBit(A, k) (A[(k) / 32U] & (1U << ((k) % 32U))) */
+#include "pch_ds.h"
 
 /* Problem-specific data structures */
 typedef struct
@@ -33,24 +29,21 @@ typedef struct
     char value;
 } Rules;
 
+typedef struct
+{
+    int key;
+    int value;
+} Diffs;
+
 /* Function prototypes */
 static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+static size_t solve_part2(FILE *file);
+static void print_solution(int part1_result, size_t part2_result, double time_ms);
 
-/* static void print_bits(unsigned int *bits, size_t len) */
-/* { */
-/*     size_t i = 0; */
-/*     for (i = 0; i < len; i++) */
-/*     { */
-/*         printf("%c", TestBit(bits, i) ? '#' : '.'); */
-/*     } */
-/*     printf("\n"); */
-/* } */
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 1024);
     int result = 0;
     char *line = NULL;
     char *buff = NULL;
@@ -209,11 +202,23 @@ static int solve_part1(FILE *file)
     return result;
 }
 
-/* Part 2 implementation */
-static int solve_part2(FILE *file)
+static long int get_sum(char *bits, int offset)
 {
-    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
-    int result = 0;
+    long int val = 0, x = 0, total = 0;
+    for (x = 0; x < (long int)arrlen(bits); x++)
+    {
+        val = x - offset;
+        if (bits[x] == '#')
+            total += val;
+    }
+    return total;
+}
+
+/* Part 2 implementation */
+static size_t solve_part2(FILE *file)
+{
+    Arena arena = arena_create(mega_byte * 1024);
+    size_t result = 0;
     char *line = NULL;
     char *buff = NULL;
     char *temp_key = NULL;
@@ -223,14 +228,19 @@ static int solve_part2(FILE *file)
     char *bits = NULL;
     char *temp_bits = NULL;
     size_t i = 0, j = 0, bitslen = 0, k = 0;
-    int x = 0;
     int total_left = 0;
     int val = 0;
     int parsing_rules = 0;
+    int last_sum = 0;
+    int current_sum = 0;
+    Diffs *diffs = NULL;
+    int current_diff = 0;
+    int last_repeat = 0;
 
     shinit(rules, &arena);
     arrinit(bits, &arena);
     arrinit(temp_bits, &arena);
+    bhinit(diffs, &arena);
 
     while ((linelen = getline(&line, &linecap, file)) > 0)
     {
@@ -271,40 +281,13 @@ static int solve_part2(FILE *file)
     arrinit(temp_key, &arena);
     bitslen = arrlen(bits);
 
-    for (j = 0; j < 20; j++)
+    for (j = 0; j < 50000000000; j++)
     {
         size_t new_len = bitslen;
-        size_t add_left = 0;
-        size_t add_right = 0;
-
-        if (bits[0] == '#')
-        {
-            add_left = 3;
-        }
-        else if (bits[1] == '#')
-        {
-            add_left = 2;
-        }
-        else if (bits[2] == '#')
-        {
-            add_left = 1;
-        }
+        size_t add_left = 4;
+        size_t add_right = 4;
 
         total_left += add_left;
-
-        if (bits[bitslen - 1] == '#')
-        {
-            add_right = 3;
-        }
-        else if (bits[bitslen - 2] == '#')
-        {
-            add_right = 2;
-        }
-        else if (bits[bitslen - 3] == '#')
-        {
-            add_right = 1;
-        }
-
         new_len = new_len + add_left + add_right;
 
         arrclear(temp_bits);
@@ -349,14 +332,24 @@ static int solve_part2(FILE *file)
         }
 
         bitslen = arrlen(bits);
+        current_sum = get_sum(bits, total_left);
+        current_diff = current_sum - last_sum;
+
+        if ((val = bhgeti(diffs, current_diff)) > -1)
+        {
+            diffs[val].value += 1;
+            last_repeat = current_diff;
+            if (diffs[val].value > 4)
+                break;
+        }
+        else
+        {
+            bhput(diffs, current_diff, 1);
+        }
+        last_sum = current_sum;
     }
 
-    for (x = 0; x < (int)arrlen(bits); x++)
-    {
-        val = x - total_left;
-        if (bits[x] == '#')
-            result += val;
-    }
+    result = (50000000000 - (j + 1)) * (size_t)last_repeat + (size_t)current_sum;
 
     for (k = 0; k < arrlen(rules); k++)
     {
@@ -372,11 +365,11 @@ static int solve_part2(FILE *file)
 }
 
 /* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms)
+static void print_solution(int part1_result, size_t part2_result, double time_ms)
 {
     printf("=== day_12 Results ===\n");
     printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
+    printf("Part 2: %zu\n", part2_result);
     printf("Time: %.3f ms\n", time_ms);
     printf("===================\n");
 }
@@ -388,7 +381,8 @@ int main(int argc, char **argv)
     FILE *file;
     struct timeval start, end;
     double time_spent;
-    int part1_result, part2_result;
+    int part1_result;
+    size_t part2_result;
 
     /* Determine input filename */
     if (argc > 1)
