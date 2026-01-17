@@ -50,7 +50,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
     int result = 0;
     char *line = NULL;
     char *buff = NULL;
@@ -121,11 +121,11 @@ static int solve_part1(FILE *file)
     arrinit(temp_key, &arena);
     bitslen = arrlen(bits);
 
-    arrpush(bits, '\0');
-    printf("bits: %s\n", bits);
-    arrpop(bits);
+    /* arrpush(bits, '\0'); */
+    /* printf("bits: %s\n", bits); */
+    /* arrpop(bits); */
 
-    for (j = 0; j < 20; j++)
+    for (j = 0; j < 50000000000; j++)
     {
         size_t new_len = bitslen;
         size_t add_left = 0;
@@ -146,7 +146,7 @@ static int solve_part1(FILE *file)
 
         if (j == 0)
         {
-            printf("the add_left is %zu\n", add_left);
+            /* printf("the add_left is %zu\n", add_left); */
         }
 
         total_left += add_left;
@@ -182,9 +182,9 @@ static int solve_part1(FILE *file)
 
         // print_bits(temp_bits, new_len);
         // bits = memset(bits, 0, new_len);
-        arrpush(temp_bits, '\0');
-        printf("temp_bits: %s\n", temp_bits);
-        arrpop(temp_bits);
+        /* arrpush(temp_bits, '\0'); */
+        /* printf("temp_bits: %s\n", temp_bits); */
+        /* arrpop(temp_bits); */
         arrclear(bits);
         /* for (i = 0; i < add_left; i++) */
         /* { */
@@ -214,15 +214,15 @@ static int solve_part1(FILE *file)
                 arrpush(bits, '.');
             }
         }
-        printf("----------\n");
-        arrpush(bits, '\0');
-        printf("bits: %s\n", bits);
-        arrpop(bits);
-        printf("----------\n");
+        /* printf("----------\n"); */
+        /* arrpush(bits, '\0'); */
+        /* printf("bits: %s\n", bits); */
+        /* arrpop(bits); */
+        /* printf("----------\n"); */
         bitslen = arrlen(bits);
     }
 
-    printf("total left %d\n", total_left);
+    /* printf("total left %d\n", total_left); */
 
     for (x = 0; x < (int)arrlen(bits); x++)
     {
@@ -233,7 +233,7 @@ static int solve_part1(FILE *file)
 
     for (k = 0; k < arrlen(rules); k++)
     {
-        printf("freeing '%s'\n", rules[k].key);
+        /* printf("freeing '%s'\n", rules[k].key); */
         if (rules[k].key)
             free(rules[k].key);
     }
