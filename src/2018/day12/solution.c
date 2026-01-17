@@ -121,6 +121,10 @@ static int solve_part1(FILE *file)
     arrinit(temp_key, &arena);
     bitslen = arrlen(bits);
 
+    arrpush(bits, '\0');
+    printf("bits: %s\n", bits);
+    arrpop(bits);
+
     for (j = 0; j < 20; j++)
     {
         size_t new_len = bitslen;
@@ -131,7 +135,7 @@ static int solve_part1(FILE *file)
         {
             add_left = 3;
         }
-        if (bits[1] == '#')
+        else if (bits[1] == '#')
         {
             add_left = 2;
         }
@@ -140,7 +144,12 @@ static int solve_part1(FILE *file)
             add_left = 1;
         }
 
-        total_left += (int)add_left > 2 ? 3 : 0;
+        if (j == 0)
+        {
+            printf("the add_left is %zu\n", add_left);
+        }
+
+        total_left += add_left;
 
         if (bits[bitslen - 1] == '#')
         {
@@ -173,23 +182,31 @@ static int solve_part1(FILE *file)
 
         // print_bits(temp_bits, new_len);
         // bits = memset(bits, 0, new_len);
+        arrpush(temp_bits, '\0');
+        printf("temp_bits: %s\n", temp_bits);
+        arrpop(temp_bits);
         arrclear(bits);
-        for (i = 0; i < add_left; i++)
+        /* for (i = 0; i < add_left; i++) */
+        /* { */
+        /*     arrpush(bits, '.'); */
+        /* } */
+        for (i = 0; i < new_len; i++)
         {
-            arrpush(bits, '.');
-        }
-        for (i = 2; i < new_len - 2; i++)
-        {
+            if (i < 2 || i > new_len - 2)
+            {
+                arrpush(bits, '.');
+                continue;
+            }
             arrclear(temp_key);
             for (k = 0; k < 5; k++)
             {
                 arrpush(temp_key, temp_bits[(i - 2 + k)]);
             }
             arrpush(temp_key, '\0');
-            printf("%s\n", temp_key);
+            /* printf("%s\n", temp_key); */
             if ((val = shgeti(rules, temp_key)) > -1 && rules[val].value == '#')
             {
-                printf("bit its being set\n");
+                /* printf("bit its being set\n"); */
                 arrpush(bits, '#');
             }
             else
@@ -197,12 +214,9 @@ static int solve_part1(FILE *file)
                 arrpush(bits, '.');
             }
         }
-        for (i = 0; i < add_right; i++)
-        {
-            arrpush(bits, '.');
-        }
+        printf("----------\n");
         arrpush(bits, '\0');
-        printf("%s\n", bits);
+        printf("bits: %s\n", bits);
         arrpop(bits);
         printf("----------\n");
         bitslen = arrlen(bits);
@@ -212,7 +226,7 @@ static int solve_part1(FILE *file)
 
     for (x = 0; x < (int)arrlen(bits); x++)
     {
-        val = x - (total_left ? total_left - 1 : 0);
+        val = x - total_left;
         if (bits[x] == '#')
             result += val;
     }
