@@ -150,9 +150,9 @@ static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
             /* check if it is an intersection and change direction */
             if (tile == '+')
             {
-                printf("cart turn is %d\n", karts[i].t);
+                /* printf("cart turn is %d\n", karts[i].t); */
                 karts[i].dir = turn(karts[i].dir, &karts[i].t);
-                printf("cart new turn is %d\n", karts[i].t);
+                /* printf("cart new turn is %d\n", karts[i].t); */
             }
 
             /* check if any cart have being in this tick in the same position (we got a crash in that case) */
@@ -248,7 +248,7 @@ static int solve_part1(FILE *file)
     /* } */
 
     /* qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar); */
-    printf("after sort\n");
+    /* printf("after sort\n"); */
     /* for (i = 0; i < arrlen(karts); i++) */
     /* { */
     /*     printf("(%d,%d) at %zu\n", karts[i].pos.x, karts[i].pos.y, i); */
