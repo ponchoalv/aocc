@@ -1,0 +1,350 @@
+/* Advent of Code Template for day_13
+ * Generated template for solving AoC problems
+ * Keep this file C89 compatible!
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
+#define PCH_FREE(A, P) ((void)0)
+
+#define PCH_DS_IMPLEMENTATION
+#include "pch_ds.h"
+
+typedef struct Vec2
+{
+    int x;
+    int y;
+} Vec2;
+
+/* Problem-specific data structures */
+typedef struct
+{
+    Vec2 key;
+    char value;
+} Map;
+
+typedef struct Kart
+{
+    Vec2 pos;
+    int dir; // 0 1 2 3 -> up right down left
+    int t;   // (turn) 0 -> counter-clockwise, 1-> continue, 2->clockwise
+} Kart;
+
+/* typedef struct Kq */
+/* { */
+/*     Kart k1; */
+/*     Kart k2; */
+/*     int distance; */
+/*     int lt1; // 0 -> counter-clockwise, 1-> continue, 2->clockwise */
+/*     int lt2; // 0 -> counter-clockwise, 1-> continue, 2->clockwise */
+/* } Kq; */
+
+typedef struct Visited
+{
+    Vec2 key;
+} Visited;
+
+static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
+static int rot_clockwise(int dir)
+{
+    return (dir + 1) & 3;
+}
+
+static int rot_counterclockwise(int dir)
+{
+    return (dir - 1) & 3;
+}
+
+static int turn(int dir, int *t)
+{
+    int result = 0;
+    if (*t == 0)
+    {
+
+        result = rot_counterclockwise(dir);
+    }
+    else if (*t == 1)
+    {
+        result = dir;
+    }
+    else if (*t == 2)
+    {
+        result = rot_clockwise(dir);
+    }
+    *t = (*t + 1) % 3;
+    return result;
+}
+
+/* void */
+/*        qsort(void *base,               size_t nel,                size_t width, */
+/*            int (*compar)(const void *, const void *)); */
+
+static int compar(const void *a, const void *b)
+{
+    Kart *ak = (Kart *)a;
+    Kart *bk = (Kart *)b;
+
+    /* printf("k1 pos %d,%d | k2 pos %d,%d\n", ak->pos.x, ak->pos.y, bk->pos.x, bk->pos.y); */
+    if (bk->pos.y != ak->pos.y)
+    {
+        return ak->pos.y - bk->pos.y;
+    }
+    else
+    {
+        return ak->pos.x - bk->pos.x;
+    }
+}
+
+static int new_direction(int current_dir, char tile)
+{
+    if (tile == '\\')
+    {
+        if ((current_dir & 1) == 0)
+            return rot_counterclockwise(current_dir);
+        else
+            return rot_clockwise(current_dir);
+    }
+    else if (tile == '/')
+    {
+        if ((current_dir & 1) == 0)
+            return rot_clockwise(current_dir);
+        else
+            return rot_counterclockwise(current_dir);
+    }
+
+    return current_dir;
+}
+
+static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
+{
+    Visited *coords = NULL;
+    size_t i = 0;
+    bhinit(coords, arena);
+    while (1)
+    {
+        mclear(coords);
+        qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar);
+        for (i = 0; i < arrlen(karts); i++)
+        {
+            Vec2 dir = dirs[karts[i].dir];
+            char tile = '\0';
+
+            // move
+            karts[i].pos.x += dir.x;
+            karts[i].pos.y += dir.y;
+
+            // get new tile
+            tile = bhget(grid, karts[i].pos);
+
+            /* change direction if / or \ */
+            karts[i].dir = new_direction(karts[i].dir, tile);
+
+            /* check if it is an intersection and change direction */
+            if (tile == '+')
+            {
+                printf("cart turn is %d\n", karts[i].t);
+                karts[i].dir = turn(karts[i].dir, &karts[i].t);
+                printf("cart new turn is %d\n", karts[i].t);
+            }
+
+            /* check if any cart have being in this tick in the same position (we got a crash in that case) */
+            if (bhgeti(coords, karts[i].pos) == -1)
+            {
+                bhputs(coords, karts[i].pos);
+            }
+            else
+            {
+                return karts[i].pos;
+            }
+        }
+    }
+}
+
+/* Function prototypes */
+static int solve_part1(FILE *file);
+static int solve_part2(FILE *file);
+static void print_solution(int part1_result, int part2_result, double time_ms);
+
+/* Part 1 implementation */
+static int solve_part1(FILE *file)
+{
+    Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
+    int result = 0;
+    char *line = NULL;
+    char *buff = NULL;
+    size_t linecap = 0;
+    ssize_t linelen;
+    Map *grid = NULL;
+    Kart *karts = NULL;
+    int x = 0, y = 0;
+    Vec2 p = {0};
+    static int kart_to_dir[255] = {0};
+    /* size_t i = 0; */
+
+    kart_to_dir['^'] = 0;
+    kart_to_dir['>'] = 1;
+    kart_to_dir['v'] = 2;
+    kart_to_dir['<'] = 3;
+
+    bhinit(grid, &arena);
+    arrinit(karts, &arena);
+
+    /* for (i = 0; i < 4; i++) */
+    /* { */
+    /*     printf("la directions es (x=%d, y=%d)\n", dirs[i].x, dirs[i].y); */
+    /* } */
+
+    /* printf("rotate up counterclockwise %d -> %d\n", 0, rot_counterclockwise(0)); */
+    /* printf("rotate up clockwise %d -> %d\n", 3, rot_clockwise(3)); */
+
+    while ((linelen = getline(&line, &linecap, file)) > 0)
+    {
+        buff = line;
+        while (*buff != '\n')
+        {
+            p.x = x++;
+            p.y = y;
+            if (!isspace(*buff))
+            {
+                bhput(grid, p, *buff);
+            }
+
+            if (*buff == 'v' || *buff == '^' || *buff == '>' || *buff == '<')
+            {
+                Kart kart = {0};
+                kart.pos = p;
+                kart.dir = kart_to_dir[(int)*buff];
+                kart.t = 0;
+                arrpush(karts, kart);
+            }
+            buff++;
+        }
+        x = 0;
+        y++;
+    }
+
+    // arrforeach(i, el, grid)
+    // {
+    //     printf("%zu, pos:(%d,%d), val: %c\n", i, el.key.x, el.key.y, el.value);
+    // }
+
+    // for (i = 0; i < arrlen(karts); i++)
+    // {
+    //     printf("kart pos:(%d,%d) dir: %d\n", karts[i].pos.x, karts[i].pos.y, karts[i].dir);
+    // }
+    printf("carts found: %zu\n", arrlen(karts));
+    /* compar((void *)&karts[0], (void *)&karts[1]); */
+    /* for (i = 0; i < arrlen(karts); i++) */
+    /* { */
+    /*     printf("(%d,%d) at %zu\n", karts[i].pos.x, karts[i].pos.y, i); */
+    /* } */
+
+    /* qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar); */
+    printf("after sort\n");
+    /* for (i = 0; i < arrlen(karts); i++) */
+    /* { */
+    /*     printf("(%d,%d) at %zu\n", karts[i].pos.x, karts[i].pos.y, i); */
+    /* } */
+
+    p = find_cross(grid, karts, &arena);
+    printf("solution part 1: %d,%d\n", p.x, p.y);
+    arena_destroy(&arena);
+    return result;
+}
+
+/* Part 2 implementation */
+static int solve_part2(FILE *file)
+{
+    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    int result = 0;
+    char line[256];
+
+    /* TODO: Implement part 2 solution here */
+
+    /* Remove this placeholder code and implement your solution */
+    while (fgets(line, sizeof(line), file))
+    {
+        /* TODO: Process each line */
+        result++;
+    }
+
+    arena_destroy(&arena);
+    return result;
+}
+
+/* Print formatted solution */
+static void print_solution(int part1_result, int part2_result, double time_ms)
+{
+    printf("=== day_13 Results ===\n");
+    printf("Part 1: %d\n", part1_result);
+    printf("Part 2: %d\n", part2_result);
+    printf("Time: %.3f ms\n", time_ms);
+    printf("===================\n");
+}
+
+/* Main function */
+int main(int argc, char **argv)
+{
+    const char *filename;
+    FILE *file;
+    struct timeval start, end;
+    double time_spent;
+    int part1_result, part2_result;
+
+    /* Determine input filename */
+    if (argc > 1)
+    {
+        filename = argv[1];
+    }
+    else
+    {
+        /* Default to input.txt in the same directory as this solution */
+        filename = "input.txt";
+    }
+
+    /* Open input file */
+    file = fopen(filename, "r");
+    if (!file)
+    {
+        printf("Error: Could not open file '%s'\n", filename);
+        return 1;
+    }
+
+    /* Solve part 1 */
+    gettimeofday(&start, NULL);
+    part1_result = solve_part1(file);
+
+    /* Reset file pointer for part 2 */
+    rewind(file);
+
+    /* Solve part 2 */
+    part2_result = solve_part2(file);
+    gettimeofday(&end, NULL);
+
+    fclose(file);
+
+    /* Calculate time */
+    time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
+    time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
+
+    /* Print results */
+    if (part1_result >= 0 && part2_result >= 0)
+    {
+        print_solution(part1_result, part2_result, time_spent);
+    }
+    else
+    {
+        printf("Error: Failed to solve problem\n");
+        return 1;
+    }
+
+    return 0;
+}
