@@ -204,6 +204,7 @@ typedef struct
 {
     size_t hash;
     int index;
+    int tomblestone;
 } pch_map_slot;
 
 #define PCH_MAP_SLOTS(da) ((pch_map_slot *)((char *)(da) + PCH_DS_HDR(da)->meta.map.buckets_offset))
@@ -747,6 +748,7 @@ static void pch_map_rehash(void *da, size_t item_size, size_t keysize, int mode)
         /* 3. Link sparse slot to dense index */
         slots[idx].hash = h;
         slots[idx].index = (int)i;
+        slots[idx].tomblestone = 0;
     }
 }
 
@@ -820,7 +822,7 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
     hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
 
-    while (slots[idx].hash != 0)
+    while (slots[idx].hash != 0 || slots[idx].tomblestone != 0)
     {
         if (slots[idx].hash == hash)
         {
@@ -868,6 +870,7 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
     /* 3. If we are here, we found an empty slot (slots[idx].hash == 0) */
     slots[idx].hash = hash;
     slots[idx].index = (int)h->count;
+    slots[idx].tomblestone = 0;
     pch_map_current(da) = (int)h->count;
     h->count++;
     return;
@@ -904,7 +907,7 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
     hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
 
-    while (slots[idx].hash != 0)
+    while (slots[idx].hash != 0 || slots[idx].tomblestone != 0)
     {
         if (slots[idx].hash == hash)
         {
@@ -913,6 +916,7 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
                 i = slots[idx].index;
                 slots[idx].index = -1;
                 slots[idx].hash = 0;
+                slots[idx].tomblestone = 1;
                 break;
             }
         }
@@ -935,7 +939,7 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
                                              : pch_hash_bytes_fast((char *)da + item_size * i, keysize);
         idx = hash & mask;
 
-        while (slots[idx].hash != 0)
+        while (slots[idx].hash != 0 || slots[idx].tomblestone != 0)
         {
             if (slots[idx].hash == hash)
             {
@@ -944,9 +948,9 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
                                            slots[idx].index)
                         : pch_is_key_equal(da, (char *)da + item_size * i, item_size, keysize, mode, slots[idx].index))
                 {
-                    i = slots[idx].index;
+                    /* i = slots[idx].index; */
                     slots[idx].index = i;
-                    slots[idx].hash = hash;
+                    /* slots[idx].hash = hash; */
                     h->count--;
                     return 1;
                 }
@@ -955,6 +959,7 @@ int pch_map_del(void *da, size_t item_size, const void *key, size_t keysize, int
         }
     }
 
+    printf("we reach unreachable\n");
     /* Shouldn't be reach */
     return 0;
 }
