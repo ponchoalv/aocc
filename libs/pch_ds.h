@@ -58,6 +58,7 @@ and a free (if you don't care about freeing within the arena you could pass
 #define arrdelui pch_arrdelui
 #define arrinsn pch_arrinsn
 #define arrinsat pch_arrinsat
+#define arrdel pch_arrdel
 #define arrdeli pch_arrdeli
 #define arrshift pch_arrshift
 #define arrreplace pch_arrreplace
@@ -255,8 +256,12 @@ typedef struct
     (pch_arrinsn((da), (idx), 1), (da)[(idx)] = (item),                                                                \
      ((idx) + 1 == pch_arr_count(da) ? (da)[(idx)] : (da)[(idx + 1)]))
 
-#define pch_arrdeli(da, idx, item)                                                                                     \
+#define pch_arrdel(da, idx, item)                                                                                      \
     (assert((idx) < pch_arr_count(da)), ((item) = (da)[(idx)]),                                                        \
+     memmove(&(da)[(idx)], &((da)[((idx) + (1))]), sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx))))
+
+#define pch_arrdeli(da, idx)                                                                                           \
+    (assert((idx) < pch_arr_count(da)),                                                                                \
      memmove(&(da)[(idx)], &((da)[((idx) + (1))]), sizeof((da)[(idx)]) * (--PCH_DS_HDR(da)->count - (idx))))
 
 #define pch_arrshift(da, item) pch_arrdeli((da), 0, (item))
