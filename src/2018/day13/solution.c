@@ -127,15 +127,26 @@ static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
 {
     Visited *coords = NULL;
     size_t i = 0;
+    size_t k = 0;
+
     bhinit(coords, arena);
+    for (i = 0; i < arrlen(karts); i++)
+    {
+        /* printf("(%d,%d) -> d: %d, t:%d\n", karts[i].pos.x, karts[i].pos.y, karts[i].dir, karts[i].t); */
+        bhputs(coords, karts[i].pos);
+    }
+    printf("starting proccesing carts movements:\n");
     while (1)
     {
-        mclear(coords);
+        // sort them from top -> bottom, left -> right
         qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar);
+
         for (i = 0; i < arrlen(karts); i++)
         {
             Vec2 dir = dirs[karts[i].dir];
             char tile = '\0';
+            Vec2 oldpos = {0};
+            oldpos = karts[i].pos;
 
             // move
             karts[i].pos.x += dir.x;
@@ -150,21 +161,21 @@ static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
             /* check if it is an intersection and change direction */
             if (tile == '+')
             {
-                /* printf("cart turn is %d\n", karts[i].t); */
                 karts[i].dir = turn(karts[i].dir, &karts[i].t);
-                /* printf("cart new turn is %d\n", karts[i].t); */
             }
 
-            /* check if any cart have being in this tick in the same position (we got a crash in that case) */
             if (bhgeti(coords, karts[i].pos) == -1)
             {
+                bhdel(coords, oldpos);
                 bhputs(coords, karts[i].pos);
             }
             else
             {
+                printf("tick number is %zu and pos (%d,%d)\n", k, karts[i].pos.x, karts[i].pos.y);
                 return karts[i].pos;
             }
         }
+        k++;
     }
 }
 

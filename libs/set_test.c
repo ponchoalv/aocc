@@ -33,6 +33,8 @@ int main(void)
     Visited *set = NULL;
     Kart *karts = NULL;
     int i = 0, j = 0;
+    int found = 0;
+    Vec2 p = {0};
 
     arrinit(karts, &arena);
     bhinit(set, &arena);
@@ -52,17 +54,33 @@ int main(void)
             bhputs(set, p);
         }
     }
+    p.x = 2;
+    p.y = 5;
+    found = bhgeti(set, p);
+    printf("(%d,%d) -> %d\n", set[found].key.x, set[found].key.y, found);
 
     for (i = 0; i < 10; i++)
     {
-        for (j = 0; j < 10; j++)
+        for (j = 2; j < 10; j++)
         {
             Vec2 p = {0};
             int val = 0;
             p.x = j;
             p.y = i;
+            found = bhgeti(set, p);
+            if (found > -1)
+            {
+
+                printf("found print: (%d,%d) -> %d\n", set[found].key.x, set[found].key.y, found);
+            }
             val = bhdel(set, p);
             printf("value removed %d: (%d,%d)\n", val, p.x, p.y);
+            found = bhgeti(set, p);
+            if (found > -1)
+            {
+
+                printf("this shouldn't print: (%d,%d) -> %d\n", set[found].key.x, set[found].key.y, found);
+            }
         }
     }
 
@@ -70,5 +88,35 @@ int main(void)
     {
         printf("(%d,%d)\n", set[i].key.x, set[i].key.y);
     }
+
+    for (i = 0; i < 10; i++)
+    {
+        for (j = 2; j < 10; j++)
+        {
+            Vec2 p = {0};
+            int val = 0;
+            p.x = j;
+            p.y = i;
+            bhputs(set, p);
+            printf("value removed %d: (%d,%d)\n", val, p.x, p.y);
+            found = bhgeti(set, p);
+            if (found > -1)
+            {
+
+                printf("this should print: (%d,%d) -> %d\n", set[found].key.x, set[found].key.y, found);
+            }
+            else
+            {
+                printf("this should never be printed\n");
+            }
+        }
+    }
+
+    printf("this should be a 100:\n");
+    for (i = 0; i < (int)arrlen(set); i++)
+    {
+        printf("(%d,%d)\n", set[i].key.x, set[i].key.y);
+    }
+
     return 0;
 }

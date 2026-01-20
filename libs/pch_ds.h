@@ -807,7 +807,7 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
 {
     pch_ds_hdr *h;
     pch_map_slot *slots;
-    size_t hash, mask, idx;
+    size_t hash, mask, idx, start;
 
     if (!da)
     {
@@ -821,7 +821,7 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
 
     hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
-
+    start = idx;
     while (slots[idx].hash != 0 || slots[idx].tomblestone != 0)
     {
         if (slots[idx].hash == hash)
@@ -834,6 +834,11 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
             }
         }
         idx = (idx + 1) & mask;
+
+        if (idx == start)
+        {
+            break;
+        }
     }
     pch_map_current(da) = -1;
     return -1;
