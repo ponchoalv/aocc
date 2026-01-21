@@ -38,6 +38,9 @@ and a free (if you don't care about freeing within the arena you could pass
   }
 
 
+Dynamic Arrays
+==============
+
 Initialize the array, is would be needed only if you are using a custom allocator, like an arena
     #define arrinit pch_arrinit
 
@@ -112,6 +115,100 @@ Loop for each element of the slice
 
 Clone a dynamic array
     #define arrclone pch_arr_clone
+
+Ring Buffers (backed by a dynamic array)
+=======================================
+
+Init, for use with arenas same as dynamic array
+#define rinit pch_rinit
+
+Check if it is empty
+#define rempty pch_rempty
+
+Enqueue something to the ring
+#define renq pch_renq
+
+Dequeue something from the head (beginning of the ring)
+#define rdeq pch_rdeq
+
+Get the index of the head (usefull for peek)
+#define rhead pch_ring_head
+
+Get the index of the tail (usefull for peek the last inserted value)
+#define rtail pch_ring_tail
+
+Get the len of the ring
+#define rlen pch_arr_count
+
+Set the capacity of the ring
+#define rsetcap pch_rsetcap
+
+Check if the ring buffer is full (by checking this you can have your own custom logic to prevent it to keep growing, and
+do not get any performance hit) #define rfull pch_rfull
+
+Clear the Ring
+#define rclear pch_rclear
+
+Maps
+====
+Maps have two flaviours, sh* for maps with strings as keys, and bh* for everything else as a key.
+
+Same as dynamic array, you will use it with an Arena, otherwise is optional to init.
+#define bhinit pch_bhinit
+#define shinit pch_shinit
+
+Is the map empty?
+#define mempty pch_mempty
+
+Release the map object (by default free, but can be override defining PCH_FREE with your custom arena implementation)
+#define shfree pch_shfree
+#define bhfree pch_bhfree
+
+Put something into the map will take map, key, and value.
+#define bhput pch_bhput
+#define shput pch_shput
+
+
+Same as bhput but to use with maps with only keys (aka. set)
+#define bhputs pch_bhputs
+#define shputs pch_shputs
+
+Get the value at key will default to element at 0 position if key not found. (thread safe)
+#define bhget pch_bhget
+#define shget pch_shget
+
+Get pointer to the struct at the key, will return: *struct { TK key; TV value; }
+#define bhgetp pch_bhgetp
+#define shgetp pch_shgetp
+
+Get pointer to the value for that key -> *TV
+#define bhgetvp pch_bhgetvp
+#define shgetvp pch_shgetvp
+
+Get the pointer to the key (do not change it, because wont rehash, is usefull for )
+#define bhgetkp pch_bhgetkp
+#define shgetkp pch_shgetkp
+
+Check if key exists, if exists will give you the index so you can access with map[i], other wise will return -1 (thread
+safe) #define shgeti pch_shgeti #define bhgeti pch_bhgeti
+
+Remove the thing under the key
+#define bhdel pch_bhdel
+#define shdel pch_shdel
+
+Get teh map length
+#define mlen pch_mlen
+
+
+#define bhsetcap pch_bhsetcap
+#define shsetcap pch_shsetcap
+
+Clear the map
+#define mclear pch_mclear
+
+Check if the last value pulled with bh/shget was sucessfully (not thread safe)
+#define mfok pch_ok
+
 */
 
 #ifndef INCLUDE_PCH_DS_H_
