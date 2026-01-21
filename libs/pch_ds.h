@@ -36,6 +36,82 @@ and a free (if you don't care about freeing within the arena you could pass
     arrforeach(i, val, xs) {
       printf("the val at index %zu is %d", i, val);
   }
+
+
+Initialize the array, is would be needed only if you are using a custom allocator, like an arena
+    #define arrinit pch_arrinit
+
+Request more memory for the dynamic array
+    #define arrmres pch_arrmres
+
+Release the memory of the dynamic array
+    #define arrfree pch_arrfree
+
+Append a new element to the end of the array
+    #define arrpush pch_arrpush
+
+Apend N elements to the end of the array
+    #define arrpushn pch_arrpushn
+
+Get the last element in the array
+    #define arrlast pch_arrlast
+
+Get and remove the last element in the array
+    #define arrpop pch_arrpop
+
+Remove an element unordered
+    #define arrdelui pch_arrdelui
+
+Insert N blank elements from position i, move the things at the right
+    #define arrinsn pch_arrinsn
+
+Insert one element at position i.
+    #define arrinsat pch_arrinsat
+
+Remove an element at i and return in an output parameter the removed value.
+    #define arrdel pch_arrdel
+
+Remove An element at i (do not return removed value)
+    #define arrdeli pch_arrdeli
+
+Remove the frist element in the dynamic array, preserving order, is slow as fuck
+    #define arrshift pch_arrshift
+
+Replace element at position i, and return the old element as an output parameter
+    #define arrreplace pch_arrreplace
+
+Same as `for (i = 0, item = da[i]; i < arrlen(da); i++)`
+    #define arrforeach pch_arrforeach
+
+Get the current dynamic array capacity
+    #define arrcap pch_arr_capacity
+
+Change (increase) the array capacity, I think I didn't implement shrinking it
+    #define arrsetcap pch_arrsetcap
+
+Get the current count of elements
+    #define arrlen pch_arr_count
+
+Is empty?
+    #define arrempty pch_arrempty
+
+Clear the array
+    #define arrclear pcr_arrclear
+
+Get an slice of the current dynamic array (pch_slice) from start to finish
+    #define arrtoslice pch_slice_make
+
+Get same as above but you don't need to specify finish, just start and will create the slite till the end of the array
+(pch_slice) #define arrtoslicer pch_slice_rest
+
+Get a new dynamic array from an slice
+    #define slicetoarr pch_slice_dup
+
+Loop for each element of the slice
+    #define sliceforeach pch_slice_foreach
+
+Clone a dynamic array
+    #define arrclone pch_arr_clone
 */
 
 #ifndef INCLUDE_PCH_DS_H_
@@ -148,6 +224,11 @@ and a free (if you don't care about freeing within the arena you could pass
 #else
 #define ONE_BYTES 0x01010101UL
 #define HIGH_BYTES 0x80808080UL
+#endif
+
+/* The user can set an specific idx for default values when finding a value failed */
+#ifndef PCH_MAP_DEFAULT_IDX
+#define PCH_MAP_DEFAULT_IDX 0
 #endif
 
 /*
@@ -348,22 +429,29 @@ typedef struct
          : (da))
 
 /* Binary Get: k is passed by address */
-#define pch_bhget(da, k) ((da)[pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE))].value)
+#define pch_bhget(da, k)                                                                                               \
+    ((da)[pch_map_find_with_default_idx((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE))].value)
 
-#define pch_bhgetp(da, k) (&(da)[(pch_map_find_i((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)))])
+#define pch_bhgetp(da, k)                                                                                              \
+    (&(da)[(pch_map_find_with_default_idx((da), &(k), sizeof(*(da)), sizeof(k), (PCH_MAP_BINARY_MODE)))])
 
-#define pch_bhgetvp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE))].value)
+#define pch_bhgetvp(da, k)                                                                                             \
+    (&(da)[pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE))].value)
 
-#define pch_bhgetkp(da, k) (&(da)[(pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)))].key)
+#define pch_bhgetkp(da, k)                                                                                             \
+    (&(da)[(pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_BINARY_MODE)))].key)
 
 /* String Get: k is the char* */
-#define pch_shget(da, k) (((da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value))
+#define pch_shget(da, k)                                                                                               \
+    (((da)[pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value))
 
-#define pch_shgetp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))])
+#define pch_shgetp(da, k) (&(da)[pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))])
 
-#define pch_shgetvp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value)
+#define pch_shgetvp(da, k)                                                                                             \
+    (&(da)[pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].value)
 
-#define pch_shgetkp(da, k) (&(da)[pch_map_find_i((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].key)
+#define pch_shgetkp(da, k)                                                                                             \
+    (&(da)[pch_map_find_with_default_idx((da), (k), sizeof(*(da)), 0, (PCH_MAP_STRING_MODE))].key)
 
 #define pch_ok(da) (pch_map_current(da) != (-1))
 
@@ -401,6 +489,7 @@ void *pch_slice_to_arr(pch_slice s, void *new_da, size_t item_size, void *arena)
 void *pch_da_clone(void *from, void *to, size_t item_size, void *arena);
 void *pch_map_grow(void *ptr, size_t item_size, size_t needed, size_t keysize, int mode, void *arena);
 int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, int mode);
+int pch_map_find_with_default_idx(void *da, const void *key, size_t item_size, size_t keysize, int mode);
 void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysize, int mode);
 
 #endif /* INCLUDE_PCH_DS_H_ */
@@ -847,6 +936,13 @@ int pch_map_find_i(void *da, const void *key, size_t item_size, size_t keysize, 
     }
     pch_map_current(da) = -1;
     return -1;
+}
+
+int pch_map_find_with_default_idx(void *da, const void *key, size_t item_size, size_t keysize, int mode)
+{
+    int found = pch_map_find_i(da, key, item_size, keysize, mode);
+
+    return found > -1 ? found : PCH_MAP_DEFAULT_IDX;
 }
 
 void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysize, int mode)

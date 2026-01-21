@@ -204,7 +204,7 @@ void *worker2(void *arg)
     pData *data = (pData *)arg;
     int x = 0, y = 0;
     int sum = 0;
-    /* Point p = {0}; */
+    Point p = {0};
     PointMap *result = (PointMap *)malloc(sizeof(PointMap));
 
     result->key.x = 0;
@@ -223,22 +223,22 @@ void *worker2(void *arg)
             int rbc = 0;
 
             sum = 0;
-            ltc = data->map[((y - 1) * WIDTH) + (x - 1)].value;
-            rtc = data->map[((y - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
-            rbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
-            lbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + (x - 1)].value;
-            /* p.x = x; */
-            /* p.y = y; */
-            /* ltc = bhget(data->map, p); */
+            // ltc = data->map[((y - 1) * WIDTH) + (x - 1)].value;
+            // rtc = data->map[((y - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
+            // rbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + ((x + data->maxidx) - 1)].value;
+            // lbc = data->map[(((y + data->maxidx) - 1) * WIDTH) + (x - 1)].value;
+            p.x = x;
+            p.y = y;
+            ltc = bhget(data->map, p);
 
-            /* p.x += data->maxidx; */
-            /* rtc = bhget(data->map, p); */
+            p.x += data->maxidx;
+            rtc = bhget(data->map, p);
 
-            /* p.y += data->maxidx; */
-            /* rbc = bhget(data->map, p); */
+            p.y += data->maxidx;
+            rbc = bhget(data->map, p);
 
-            /* p.x -= data->maxidx; */
-            /* lbc = bhget(data->map, p); */
+            p.x -= data->maxidx;
+            lbc = bhget(data->map, p);
 
             sum = ltc + rbc - rtc - lbc;
 
