@@ -19,6 +19,7 @@
 
 #define N_RECIPES 306281
 #define TARGETLEN 6
+/* #define TARGETLEN 5 */
 
 static const int target[TARGETLEN] = {3, 0, 6, 2, 8, 1};
 /* static const uint8_t target[TARGETLEN] = {5, 1, 5, 8, 9}; */
@@ -110,10 +111,6 @@ static int solve_part1(void)
 
     arrpush(recipes, 3);
     arrpush(recipes, 7);
-    /* arrpush(recipes, 1); */
-    /* arrpush(recipes, 0); */
-
-    /* print_recipes(first, second, recipes); */
 
     for (i = 0; i < N_RECIPES + 9; i++)
     {
@@ -129,7 +126,6 @@ static int solve_part1(void)
             i++;
         }
         update_position(&first, &second, recipes);
-        /* print_recipes(first, second, recipes); */
     }
 
     for (j = 0; j < 10; j++)
@@ -150,28 +146,16 @@ static int solve_part2(void)
     Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
     int result = 0;
     uint8_t *recipes = NULL;
-    /* char *score = NULL; */
     size_t first = 0, second = 1;
     size_t partial_val = 0;
     size_t i = 0, j = 0;
-    size_t check = 0;
     size_t count_match = 0;
+    size_t offset = 0;
 
     arrinit(recipes, &arena);
-    /* arrinit(score, &arena); */
 
     arrpush(recipes, 3);
     arrpush(recipes, 7);
-    /* arrpush(recipes, 1); */
-    /* arrpush(recipes, 0); */
-
-    /* print_recipes(first, second, recipes); */
-
-    /* for (i = 0; i < 6; i++) */
-    /* { */
-    /*     printf("%d ", target[i]); */
-    /* } */
-    /* printf("\n"); */
 
     while (1)
     {
@@ -179,54 +163,37 @@ static int solve_part2(void)
         if (partial_val < 10)
         {
             arrpush(recipes, partial_val);
+            /* offset = 1; */
         }
         else
         {
             arrpush(recipes, (uint8_t)(partial_val / 10));
             arrpush(recipes, (uint8_t)(partial_val % 10));
-            check = check > 0 ? check - 1 : check;
-            /* if (check > 0) */
-            /* { */
-            /*     check--; */
-            /* } */
-            /* i++; */
+            offset = 1;
         }
 
         update_position(&first, &second, recipes);
-
-        /* if (check > 0) */
-        /* { */
-        /*     check--; */
-        /* } */
-        /* i++; */
-        check = check > 0 ? check - 1 : check;
-        if (arrlen(recipes) >= TARGETLEN)
+        if (arrlen(recipes) > TARGETLEN)
         {
-            i = arrlen(recipes) - 1;
+            // we need to check if the growth was 1 or two, otherwise we could miss a match
+            i = arrlen(recipes) - offset;
             for (j = TARGETLEN; j > 0; j--)
             {
 
-                /* printf("%d == %d ", recipes[i - j], target[TARGETLEN - j]); */
                 if (recipes[i - j] == target[TARGETLEN - j])
                 {
                     count_match += 1;
-                    /* printf("%zu, %d\n", count_match, TARGETLEN); */
                 }
                 else
                 {
                     break;
                 }
             }
-            /* printf("\n"); */
-            /* if (i > 5 && i < 15) */
-            /* { */
 
-            /*     printf("count_match: %zu, i:%zu\n", count_match, i); */
-            /* } */
             if (count_match != TARGETLEN)
             {
-                check = count_match;
                 count_match = 0;
+                offset = 0;
             }
             else
             {
