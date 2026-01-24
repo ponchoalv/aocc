@@ -258,13 +258,14 @@ Check if the last value pulled with bh/shget was sucessfully (not thread safe)
 #define rsetcap pch_rsetcap
 #define rfull pch_rfull
 #define rclear pch_rclear
+#define rfree pch_rfree
 
 /* Map */
 #define bhinit pch_bhinit
 #define shinit pch_shinit
 #define mempty pch_mempty
-#define shfree pch_shfree
-#define bhfree pch_bhfree
+#define shfree pch_mfree
+#define bhfree pch_mfree
 #define bhput pch_bhput
 #define shput pch_shput
 #define bhputs pch_bhputs
@@ -286,6 +287,7 @@ Check if the last value pulled with bh/shget was sucessfully (not thread safe)
 #define shsetcap pch_shsetcap
 #define mclear pch_mclear
 #define mfok pch_ok
+#define mfree pch_mfree
 
 #endif /* PCH_NO_SHORT_NAMES */
 
@@ -494,6 +496,8 @@ typedef struct
 #define pch_rclear(da)                                                                                                 \
     ((PCH_DS_HDR(da)->count = 0), (PCH_DS_HDR(da)->meta.ring.tail = 0), (PCH_DS_HDR(da)->meta.ring.head = 0))
 
+#define pch_rfree(da) ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0), (da) = NULL)
+
 /* Start Map Stuff */
 
 #define pch_bhinit(da, arena) (pch_mres((da), (PCH_MAP_INIT_CAP), (PCH_MAP_BINARY_MODE), (arena)))
@@ -573,6 +577,8 @@ typedef struct
 #define pch_bhdel(da, k) (pch_map_del((da), sizeof(*(da)), &(k), sizeof((k)), (PCH_MAP_BINARY_MODE)))
 
 #define pch_shdel(da, k) (pch_map_del((da), sizeof(*(da)), (k), sizeof((k)), (PCH_MAP_STRING_MODE)))
+
+#define pch_mfree(da) ((void)((da) ? PCH_FREE(pch_arr_arena(da), PCH_DS_HDR(da)) : (void)0), (da) = NULL)
 
 static size_t pch_next_pow2(size_t n, size_t init);
 void *pch_ds_grow(void *da, size_t item_size, size_t needed, void *arena_ptr);
