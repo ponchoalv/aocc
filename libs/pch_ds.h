@@ -246,6 +246,8 @@ Check if the last value pulled with bh/shget was sucessfully (not thread safe)
 #define slicetoarr pch_slice_dup
 #define sliceforeach pch_slice_foreach
 #define arrclone pch_arr_clone
+#define arrheappush pch_arrheappush
+#define arrheappop pch_arrheappop
 
 /* Ring Buffer */
 #define rinit pch_rinit
@@ -470,6 +472,77 @@ typedef struct
     for ((i) = 0; (i) < (slice).count && ((val) = ((type *)(slice).items)[(i)], 1); ++(i))
 
 #define pch_arr_clone(from, to, arena) ((to) = pch_da_clone((from), (to), sizeof(*(to)), (arena)))
+
+/* Comparator: Returns true if A is "better" (smaller f) than B
+For example:
+  #define LESS_NODE(a, b) ((a).f < (b).f)
+*/
+
+// Pushes 'item' into 'da' maintaining heap order.
+// CMP is a macro or function: LESS(a, b) returns true if 'a' < 'b' (better priority)
+#define pch_arrheappush(da, item, TYPE, LESS)                                                                          \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        int _i, _p;                                                                                                    \
+        TYPE _tmp;                                                                                                     \
+        pch_arrpush(da, item);                                                                                         \
+        _i = arrlen(da) - 1;                                                                                           \
+        while (_i > 0)                                                                                                 \
+        {                                                                                                              \
+            _p = (_i - 1) / 2;                                                                                         \
+            if (LESS((da)[_i], (da)[_p]))                                                                              \
+            {                                                                                                          \
+                _tmp = (da)[_i];                                                                                       \
+                (da)[_i] = (da)[_p];                                                                                   \
+                (da)[_p] = _tmp;                                                                                       \
+                _i = _p;                                                                                               \
+            }                                                                                                          \
+            else                                                                                                       \
+            {                                                                                                          \
+                break;                                                                                                 \
+            }                                                                                                          \
+        }                                                                                                              \
+    } while (0)
+
+// Pops the root (index 0) into 'out_item' and rebalances.
+// Returns 1 if successful, 0 if empty.
+#define pch_arrheappop(da, out_ptr, TYPE, LESS)                                                                        \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (pch_arr_count(da) > 0)                                                                                     \
+        {                                                                                                              \
+            int _i = 0, _l, _r, _smallest, _cnt;                                                                       \
+            TYPE _tmp;                                                                                                 \
+            /* Save the root to the output pointer */                                                                  \
+            *(out_ptr) = (da)[0];                                                                                      \
+            /* Move last to first (unordered delete logic) */                                                          \
+            pch_arrdelui(da, 0);                                                                                       \
+            _cnt = pch_arr_count(da);                                                                                  \
+            while (1)                                                                                                  \
+            {                                                                                                          \
+                _l = 2 * _i + 1;                                                                                       \
+                _r = 2 * _i + 2;                                                                                       \
+                _smallest = _i;                                                                                        \
+                if (_l < _cnt && LESS((da)[_l], (da)[_smallest]))                                                      \
+                    _smallest = _l;                                                                                    \
+                if (_r < _cnt && LESS((da)[_r], (da)[_smallest]))                                                      \
+                    _smallest = _r;                                                                                    \
+                if (_smallest != _i)                                                                                   \
+                {                                                                                                      \
+                    _tmp = (da)[_i];                                                                                   \
+                    (da)[_i] = (da)[_smallest];                                                                        \
+                    (da)[_smallest] = _tmp;                                                                            \
+                    _i = _smallest;                                                                                    \
+                }                                                                                                      \
+                else                                                                                                   \
+                {                                                                                                      \
+                    break;                                                                                             \
+                }                                                                                                      \
+            }                                                                                                          \
+        }                                                                                                              \
+    } while (0)
+
+/* Ring buffer stuff */
 
 #define pch_ring_head(a) ((a) ? PCH_DS_META_RING(a).head : 0)
 #define pch_ring_tail(a) ((a) ? PCH_DS_META_RING(a).tail : 0)
