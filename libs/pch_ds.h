@@ -479,7 +479,7 @@ For example:
 */
 
 // Pushes 'item' into 'da' maintaining heap order.
-// CMP is a macro or function: LESS(a, b) returns true if 'a' < 'b' (better priority)
+// LESS is a macro or function: LESS(a, b) returns true if 'a' < 'b' (better priority)
 #define pch_arrheappush(da, item, TYPE, LESS)                                                                          \
     do                                                                                                                 \
     {                                                                                                                  \
@@ -504,8 +504,11 @@ For example:
         }                                                                                                              \
     } while (0)
 
-// Pops the root (index 0) into 'out_item' and rebalances.
-// Returns 1 if successful, 0 if empty.
+/* Pops the root (index 0) into 'out_item' and rebalances.
+ It does this by returning in out_ptr the value in index 0
+ and then removing by putting the last value in the array in index 0
+ re-sorting (assuming it is partially sorted) using heap sort.
+ Returns 1 if successful, 0 if empty. */
 #define pch_arrheappop(da, out_ptr, TYPE, LESS)                                                                        \
     do                                                                                                                 \
     {                                                                                                                  \
@@ -513,9 +516,7 @@ For example:
         {                                                                                                              \
             int _i = 0, _l, _r, _smallest, _cnt;                                                                       \
             TYPE _tmp;                                                                                                 \
-            /* Save the root to the output pointer */                                                                  \
             *(out_ptr) = (da)[0];                                                                                      \
-            /* Move last to first (unordered delete logic) */                                                          \
             pch_arrdelui(da, 0);                                                                                       \
             _cnt = pch_arr_count(da);                                                                                  \
             while (1)                                                                                                  \

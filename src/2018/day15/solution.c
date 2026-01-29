@@ -48,6 +48,7 @@ typedef struct Step
     Vec2 pos;
     int distance;
     int dir;
+    int hp;
 } Step;
 
 typedef struct Visited
@@ -57,19 +58,41 @@ typedef struct Visited
 
 static const Vec2 dirs[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; // right down left up
 
+#define ATTACK_POWER 3
+#define HIT_POINTS 200
+
 // w would be what else apart to # is consider wall (for count our own as walls)
 // -1 no move available
 // 0 -> right, 1-> down, 2 -> left 3 -> up
 static int less(const Step a, const Step b)
 {
-
     if (a.distance == b.distance)
     {
         return a.dir < b.dir;
     }
-    else
+    else if (a.distance != b.distance)
     {
         return a.distance < b.distance;
+    }
+    else
+    {
+        return a.hp < b.hp;
+    }
+}
+
+static int compar(const void *a, const void *b)
+{
+    Vec2 *ak = (Vec2 *)a;
+    Vec2 *bk = (Vec2 *)b;
+
+    // printf("k1 pos %d,%d | k2 pos %d,%d\n", ak->x, ak->y, bk->x, bk->y);
+    if (bk->y != ak->y)
+    {
+        return ak->y - bk->y;
+    }
+    else
+    {
+        return ak->x - bk->x;
     }
 }
 
@@ -77,15 +100,17 @@ static Step make_move(Map *grid, Vec2 pos, char w, char e, Arena *arena)
 {
     Step *queue = NULL;
     Arena scratch = arena_scratch_create(arena, mega_byte * 2);
-    Step cur = {0};
     Visited *visited = NULL;
-
     size_t i = 0;
-    arrinit(queue, &scratch);
-    bhinit(visited, &scratch);
+    Step cur = {0};
+
     cur.pos = pos;
     cur.distance = 0;
+
+    arrinit(queue, &scratch);
+    bhinit(visited, &scratch);
     bhputs(visited, cur.pos);
+
     // printf("before push\n");
     arrheappush(queue, cur, Step, less);
     // printf("after push\n");
@@ -95,36 +120,28 @@ static Step make_move(Map *grid, Vec2 pos, char w, char e, Arena *arena)
         Vec2 cur_pos = {0};
         Step step = {0};
         int found = 0;
-        // printf("before pop\n");
+
         arrheappop(queue, &step, Step, less);
-        // printf("after pop\n");
-        // if (1)
-        // {
-        //     printf("for position (%d,%d) the spot found is (%d,%d), distance: %d", pos.x, pos.y, cur.pos.x,
-        //     cur.pos.y,
-        //     cur.distance);
-        // }
+
         if (bhget(grid, step.pos).v == e && mfok(grid))
         {
-            // printf("for position (%d,%d) the spot found is (%d,%d), distance: %d", pos.x, pos.y, step.pos.x,
-            // step.pos.y,
-            //        step.distance);
             return step;
         }
+
         for (i = 0; i < 4; i++)
         {
             cur_pos.x = step.pos.x + dirs[i].x;
             cur_pos.y = step.pos.y + dirs[i].y;
-            if ((found = bhgeti(grid, cur_pos)) > -1 && grid[found].value.v != w && grid[found].value.v != '#' &&
-                bhgeti(visited, cur_pos) == -1)
+            found = bhgeti(grid, cur_pos);
+            if (found > -1 && grid[found].value.v != w && grid[found].value.v != '#' && bhgeti(visited, cur_pos) == -1)
             {
-                cur.dir = step.distance == 0 ? i : step.distance;
-                cur.distance = step.distance + 1;
-                cur.pos = cur_pos;
+                Step next = {0};
+                next.dir = step.distance == 0 ? i : step.dir;
+                next.distance = step.distance + 1;
+                next.pos = cur_pos;
+                next.hp = grid[found].value.hp;
                 bhputs(visited, cur_pos);
-                // printf("before\n");
-                arrheappush(queue, cur, Step, less);
-                // printf("after\n");
+                arrheappush(queue, next, Step, less);
             }
         }
     }
@@ -148,15 +165,16 @@ static int solve_part1(FILE *file)
     char *buff = NULL;
     size_t linecap = 0;
     ssize_t linelen;
-    size_t i = 0;
+    size_t i = 0, j = 0;
     int width = 0;
     int height = 0;
+    Vec2 *entities = NULL;
 
     Map *grid = NULL;
     /* Entity *entities = NULL; */
 
     bhinit(grid, &arena);
-    /* arrinit(entities, &arena); */
+    arrinit(entities, &arena);
 
     while ((linelen = getline(&line, &linecap, file)) > 0)
     {
@@ -172,13 +190,16 @@ static int solve_part1(FILE *file)
         {
             Vec2 pos = {0};
             Tile t = {0};
-            t.hp = *buff == 'G' || *buff == 'E' ? 200 : 0;
+            t.hp = *buff == 'G' || *buff == 'E' ? HIT_POINTS : 0;
 
             pos.x = width;
             pos.y = height;
             t.v = *buff;
 
             bhput(grid, pos, t);
+
+            if (t.hp == HIT_POINTS)
+                arrpush(entities, pos);
 
             buff++;
             width++;
@@ -187,38 +208,51 @@ static int solve_part1(FILE *file)
     }
 
     printf("width: %d, height: %d\n", width, height);
-    for (i = 0; i < arrlen(grid); i++)
+    for (j = 0; j < 24; j++)
     {
-        printf("%c", grid[i].value.v);
-        // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
-        //     printf("(%d)", grid[i].value.hp);
-        if (grid[i].key.x == (width - 1))
-            printf("\n");
-        if (grid[i].value.v == 'G' || grid[i].value.v == 'E')
+        for (i = 0; i < arrlen(entities); i++)
         {
-            Step move = make_move(grid, grid[i].key, grid[i].value.v, grid[i].value.v == 'G' ? 'E' : 'G', &arena);
-
-            if (move.dir == -1)
-                continue;
-
-            if (move.distance > 1)
+            // printf("%c", grid[i].value.v);
+            // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
+            //     printf("(%d)", grid[i].value.hp);
+            // if (grid[i].key.x == (width - 1))
+            //     printf("\n");
+            Tile val = bhget(grid, entities[i]);
+            Map *e = NULL;
+            if (val.v == 'E' || val.v == 'G')
             {
-                Vec2 k = {0};
-                k.x = grid[i].key.x + dirs[move.dir].x;
-                k.y = grid[i].key.y + dirs[move.dir].y;
+                Step move = make_move(grid, entities[i], val.v, val.v == 'G' ? 'E' : 'G', &arena);
 
-                bhput(grid, k, grid[i].value);
-                grid[i].value.v = '.';
+                if (move.dir == -1)
+                    continue;
+
+                if (move.distance > 1)
+                {
+                    Vec2 k = {0};
+                    k.x = entities[i].x + dirs[move.dir].x;
+                    k.y = entities[i].y + dirs[move.dir].y;
+
+                    bhput(grid, k, val);
+                    e = bhgetp(grid, entities[i]);
+                    e->value.v = '.';
+                    entities[i] = k;
+                }
+
+                if (move.distance <= 2)
+                {
+                    e = bhgetp(grid, move.pos);
+                    e->value.hp -= ATTACK_POWER;
+                    if (e->value.hp <= 0)
+                    {
+                        e->value.v = '.';
+                        arrdeli(entities, i);
+                        i--;
+                    }
+                }
             }
-            else
-            {
-                Map *e = bhgetp(grid, move.pos);
-                e->value.hp -= 3;
-            }
-            printf("(%d)", move.dir);
         }
+        qsort((void *)entities, arrlen(entities), sizeof(Vec2), &compar);
     }
-
     printf("\n");
 
     for (i = 0; i < arrlen(grid); i++)
