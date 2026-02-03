@@ -1126,7 +1126,7 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
 {
     pch_ds_hdr *h;
     pch_map_slot *slots;
-    size_t hash, mask, idx;
+    size_t hash, mask, idx, start;
 
     h = PCH_DS_HDR(da);
     slots = PCH_MAP_SLOTS(da);
@@ -1134,9 +1134,10 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
 
     hash = (mode >= PCH_MAP_STRING_MODE) ? pch_hash_string_fast((const char *)key) : pch_hash_bytes_fast(key, keysize);
     idx = hash & mask;
+    start = idx;
 
     /* 2. The Single-Pass Probe */
-    while (slots[idx].hash != 0)
+    while (slots[idx].hash != 0 || slots[idx].tomblestone != 0)
     {
         /* Check if key already exists to update it */
         if (slots[idx].hash == hash)
@@ -1148,6 +1149,11 @@ void pch_map_put_impl(void *da, const void *key, size_t item_size, size_t keysiz
             }
         }
         idx = (idx + 1) & mask;
+
+        if (idx == start)
+        {
+            break;
+        }
     }
 
     /* 3. If we are here, we found an empty slot (slots[idx].hash == 0) */

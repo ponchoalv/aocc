@@ -57,6 +57,7 @@ typedef struct Visited
 } Visited;
 
 static const Vec2 dirs[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; // right down left up
+/* static const Vec2 dirs[4] = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}}; // left down right up */
 
 #define ATTACK_POWER 3
 #define HIT_POINTS 200
@@ -66,13 +67,14 @@ static const Vec2 dirs[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; // right down le
 // 0 -> right, 1-> down, 2 -> left 3 -> up
 static int less(const Step a, const Step b)
 {
-    if (a.distance == b.distance)
-    {
-        return a.dir < b.dir;
-    }
-    else if (a.distance != b.distance)
+
+    if (a.distance != b.distance)
     {
         return a.distance < b.distance;
+    }
+    else if (a.dir != b.dir)
+    {
+        return a.dir < b.dir;
     }
     else
     {
@@ -125,6 +127,10 @@ static Step make_move(Map *grid, Vec2 pos, char w, char e, Arena *arena)
 
         if (bhget(grid, step.pos).v == e && mfok(grid))
         {
+            // if (pos.x == 5 && pos.y == 2)
+            // {
+            //     printf("found this %c at (%d,%d) for (5,2)\n", bhget(grid, step.pos).v, step.pos.x, step.pos.y);
+            // }
             return step;
         }
 
@@ -148,6 +154,7 @@ static Step make_move(Map *grid, Vec2 pos, char w, char e, Arena *arena)
 
     arena_scratch_destroy(arena, scratch);
     cur.dir = -1;
+    cur.distance = -1;
     return cur;
 }
 
@@ -165,13 +172,15 @@ static int solve_part1(FILE *file)
     char *buff = NULL;
     size_t linecap = 0;
     ssize_t linelen;
-    size_t i = 0, j = 0;
+    size_t i = 0, j = 0, k = 0;
     int width = 0;
     int height = 0;
     Vec2 *entities = NULL;
+    int TG = 0;
+    int TE = 0;
+    int sum = 0;
 
     Map *grid = NULL;
-    /* Entity *entities = NULL; */
 
     bhinit(grid, &arena);
     arrinit(entities, &arena);
@@ -184,13 +193,15 @@ static int solve_part1(FILE *file)
 
         buff = line;
         line[len] = '\0';
-        /* printf("%s\n", line); */
         width = 0;
         for (i = 0; i < len; i++)
         {
             Vec2 pos = {0};
             Tile t = {0};
             t.hp = *buff == 'G' || *buff == 'E' ? HIT_POINTS : 0;
+
+            TG += *buff == 'G' ? 1 : 0;
+            TE += *buff == 'E' ? 1 : 0;
 
             pos.x = width;
             pos.y = height;
@@ -208,23 +219,24 @@ static int solve_part1(FILE *file)
     }
 
     printf("width: %d, height: %d\n", width, height);
-    for (j = 0; j < 24; j++)
+    printf("elf count: %d, gobblins count %d\n", TE, TG);
+
+    while (TE > 0 && TG > 0)
     {
+        qsort((void *)entities, arrlen(entities), sizeof(Vec2), &compar);
         for (i = 0; i < arrlen(entities); i++)
         {
-            // printf("%c", grid[i].value.v);
-            // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
-            //     printf("(%d)", grid[i].value.hp);
-            // if (grid[i].key.x == (width - 1))
-            //     printf("\n");
             Tile val = bhget(grid, entities[i]);
             Map *e = NULL;
             if (val.v == 'E' || val.v == 'G')
             {
+
                 Step move = make_move(grid, entities[i], val.v, val.v == 'G' ? 'E' : 'G', &arena);
 
                 if (move.dir == -1)
+                {
                     continue;
+                }
 
                 if (move.distance > 1)
                 {
@@ -242,28 +254,44 @@ static int solve_part1(FILE *file)
                 {
                     e = bhgetp(grid, move.pos);
                     e->value.hp -= ATTACK_POWER;
+                    for (k = 0; k < arrlen(entities); k++)
+                    {
+                        if (entities[k].x == move.pos.x && entities[k].y == move.pos.y)
+                            break;
+                    }
                     if (e->value.hp <= 0)
                     {
+                        TG -= e->value.v == 'G' ? 1 : 0;
+                        TE -= e->value.v == 'E' ? 1 : 0;
+
                         e->value.v = '.';
-                        arrdeli(entities, i);
-                        i--;
+                        arrdeli(entities, k);
+                        if (k < i)
+                        {
+                            i--;
+                        }
                     }
                 }
             }
         }
-        qsort((void *)entities, arrlen(entities), sizeof(Vec2), &compar);
+        j++;
     }
-    printf("\n");
 
     for (i = 0; i < arrlen(grid); i++)
     {
         printf("%c", grid[i].value.v);
-        if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
-            printf("(%d)", grid[i].value.hp);
+        // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
+        //     printf("(%d)", grid[i].value.hp);
         if (grid[i].key.x == (width - 1))
             printf("\n");
     }
 
+    for (i = 0; i < arrlen(entities); i++)
+    {
+        sum += bhget(grid, entities[i]).hp;
+    }
+
+    printf("rounds: %zu, and sum %d, result %d\n", j, sum, (int)j * sum);
     arena_destroy(&arena);
     return result;
 }
