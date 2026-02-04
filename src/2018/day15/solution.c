@@ -82,6 +82,19 @@ static int less(const Step a, const Step b)
     }
 }
 
+static void print_grid(Map *grid, int width)
+{
+    size_t i = 0;
+    for (i = 0; i < arrlen(grid); i++)
+    {
+        printf("%c", grid[i].value.v);
+        // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
+        //     printf("(%d)", grid[i].value.hp);
+        if (grid[i].key.x == (width - 1))
+            printf("\n");
+    }
+}
+
 static int compar(const void *a, const void *b)
 {
     Vec2 *ak = (Vec2 *)a;
@@ -228,9 +241,13 @@ static int solve_part1(FILE *file)
         {
             Tile val = bhget(grid, entities[i]);
             Map *e = NULL;
+            if (j == 23)
+            {
+                print_grid(grid, width);
+            }
+
             if (val.v == 'E' || val.v == 'G')
             {
-
                 Step move = make_move(grid, entities[i], val.v, val.v == 'G' ? 'E' : 'G', &arena);
 
                 if (move.dir == -1)
@@ -277,15 +294,7 @@ static int solve_part1(FILE *file)
         j++;
     }
 
-    for (i = 0; i < arrlen(grid); i++)
-    {
-        printf("%c", grid[i].value.v);
-        // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
-        //     printf("(%d)", grid[i].value.hp);
-        if (grid[i].key.x == (width - 1))
-            printf("\n");
-    }
-
+    print_grid(grid, width);
     for (i = 0; i < arrlen(entities); i++)
     {
         sum += bhget(grid, entities[i]).hp;
