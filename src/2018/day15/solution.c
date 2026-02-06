@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include <sys/time.h>
 
 #define ARENA_IMPLEMENTATION
@@ -57,7 +58,6 @@ typedef struct Visited
 } Visited;
 
 static const Vec2 dirs[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; // right down left up
-/* static const Vec2 dirs[4] = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}}; // left down right up */
 
 #define ATTACK_POWER 3
 #define HIT_POINTS 200
@@ -67,7 +67,6 @@ static const Vec2 dirs[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}; // right down le
 // 0 -> right, 1-> down, 2 -> left 3 -> up
 static int less(const Step a, const Step b)
 {
-
     if (a.distance != b.distance)
     {
         return a.distance < b.distance;
@@ -76,22 +75,51 @@ static int less(const Step a, const Step b)
     {
         return a.dir < b.dir;
     }
+    else if (a.pos.y != b.pos.y)
+    {
+        return a.pos.y < b.pos.y;
+    }
     else
     {
-        return a.hp < b.hp;
+        return a.pos.x < b.pos.x;
     }
 }
 
 static void print_grid(Map *grid, int width)
 {
     size_t i = 0;
+    /* Find the height by checking the grid */
+    int height = 1;
     for (i = 0; i < arrlen(grid); i++)
     {
-        printf("%c", grid[i].value.v);
-        // if (grid[i].value.v == 'E' || grid[i].value.v == 'G')
-        //     printf("(%d)", grid[i].value.hp);
-        if (grid[i].key.x == (width - 1))
-            printf("\n");
+        if (grid[i].key.y >= height)
+            height = grid[i].key.y + 1;
+    }
+    
+    /* Print grid in proper row-column order */
+    int y = 0;
+    int x = 0;
+    for (y = 0; y < height; y++)
+    {
+        for (x = 0; x < width; x++)
+        {
+            Vec2 pos = {x, y};
+            int idx = bhgeti(grid, pos);
+            
+            if (idx >= 0)
+            {
+                Tile t = grid[idx].value;
+                if (t.v == 'E' || t.v == 'G')
+                    printf("%c(%d)", t.v, t.hp);
+                else
+                    printf("%c", t.v);
+            }
+            else
+            {
+                printf("?");  /* Should not happen if grid is complete */
+            }
+        }
+        printf("\n");
     }
 }
 
@@ -111,64 +139,144 @@ static int compar(const void *a, const void *b)
     }
 }
 
+/* BFS-based pathfinding to find path towards enemies */
 static Step make_move(Map *grid, Vec2 pos, char w, char e, Arena *arena)
 {
-    Step *queue = NULL;
-    Arena scratch = arena_scratch_create(arena, mega_byte * 2);
-    Visited *visited = NULL;
-    size_t i = 0;
-    Step cur = {0};
-
-    cur.pos = pos;
-    cur.distance = 0;
-
-    arrinit(queue, &scratch);
-    bhinit(visited, &scratch);
-    bhputs(visited, cur.pos);
-
-    // printf("before push\n");
-    arrheappush(queue, cur, Step, less);
-    // printf("after push\n");
-
-    while (arrlen(queue) > 0)
+    Step result = {pos, -1, -1, 0};
+    
+    /* Check if any adjacent enemy exists for direct attack */
+    for (int i = 0; i < 4; i++)
     {
-        Vec2 cur_pos = {0};
-        Step step = {0};
-        int found = 0;
-
-        arrheappop(queue, &step, Step, less);
-
-        if (bhget(grid, step.pos).v == e && mfok(grid))
+        Vec2 adj = {pos.x + dirs[i].x, pos.y + dirs[i].y};
+        int idx = bhgeti(grid, adj);
+        if (idx >= 0 && grid[idx].value.v == e)
         {
-            // if (pos.x == 5 && pos.y == 2)
-            // {
-            //     printf("found this %c at (%d,%d) for (5,2)\n", bhget(grid, step.pos).v, step.pos.x, step.pos.y);
-            // }
-            return step;
+            /* Adjacent enemy found - no move needed, just mark for attack */
+            result.dir = i;
+            result.distance = 0;
+            return result;
         }
-
-        for (i = 0; i < 4; i++)
+    }
+    
+    /* BFS to find nearest enemy and shortest path */
+    Vec2 *queue = NULL;
+    int *parent_dir = NULL;
+    int *dist_array = NULL;
+    arrinit(queue, arena);
+    arrinit(parent_dir, arena);
+    arrinit(dist_array, arena);
+    
+    /* Visited map */
+    int visited[32][32];
+    memset(visited, -1, sizeof(visited));
+    
+    visited[pos.y][pos.x] = 0;
+    arrpush(queue, pos);
+    arrpush(parent_dir, -1);
+    arrpush(dist_array, 0);
+    
+    int best_dist = INT_MAX;
+    Vec2 first_step = {-1, -1};
+    int first_step_dir = -1;
+    
+    int head = 0;
+    while (head < arrlen(queue) && visited[queue[head].y][queue[head].x] < best_dist)
+    {
+        Vec2 curr = queue[head];
+        int curr_dist = visited[curr.y][curr.x];
+        head++;
+        
+        /* Try all 4 directions */
+        for (int d = 0; d < 4; d++)
         {
-            cur_pos.x = step.pos.x + dirs[i].x;
-            cur_pos.y = step.pos.y + dirs[i].y;
-            found = bhgeti(grid, cur_pos);
-            if (found > -1 && grid[found].value.v != w && grid[found].value.v != '#' && bhgeti(visited, cur_pos) == -1)
+            Vec2 next = {curr.x + dirs[d].x, curr.y + dirs[d].y};
+            
+            /* Bounds check */
+            if (next.x < 0 || next.x >= 32 || next.y < 0 || next.y >= 32)
+                continue;
+            
+            /* Already visited */
+            if (visited[next.y][next.x] >= 0)
+                continue;
+            
+            int idx = bhgeti(grid, next);
+            char cell = '.';
+            if (idx >= 0)
+                cell = grid[idx].value.v;
+            
+            /* Cannot walk through walls */
+            if (cell == '#')
+                continue;
+            
+            int next_dist = curr_dist + 1;
+            visited[next.y][next.x] = next_dist;
+            
+            /* Found enemy? */
+            if (cell == e)
             {
-                Step next = {0};
-                next.dir = step.distance == 0 ? i : step.dir;
-                next.distance = step.distance + 1;
-                next.pos = cur_pos;
-                next.hp = grid[found].value.hp;
-                bhputs(visited, cur_pos);
-                arrheappush(queue, next, Step, less);
+                if (next_dist < best_dist)
+                {
+                    best_dist = next_dist;
+                    
+                    /* Find first move to reach this enemy */
+                    if (curr_dist == 1)
+                    {
+                        /* This is adjacent to start, so curr is first move */
+                        first_step = curr;
+                        first_step_dir = d;
+                    }
+                    else
+                    {
+                        /* Backtrack from curr */
+                        Vec2 trace = curr;
+                        while (visited[trace.y][trace.x] > 1)
+                        {
+                            /* Find predecessor */
+                            int found = 0;
+                            for (int dd = 0; dd < 4; dd++)
+                            {
+                                Vec2 pred = {trace.x + dirs[dd].x, trace.y + dirs[dd].y};
+                                if (pred.x >= 0 && pred.x < 32 && pred.y >= 0 && pred.y < 32 
+                                    && visited[pred.y][pred.x] == visited[trace.y][trace.x] - 1)
+                                {
+                                    trace = pred;
+                                    found = 1;
+                                    break;
+                                }
+                            }
+                            if (!found) break;
+                        }
+                        first_step = trace;
+                        for (int dd = 0; dd < 4; dd++)
+                        {
+                            if (pos.x + dirs[dd].x == trace.x && pos.y + dirs[dd].y == trace.y)
+                            {
+                                first_step_dir = dd;
+                                break;
+                            }
+                        }
+                    }
+                }
+                continue;  /* Don't add enemy to queue */
+            }
+            
+            /* Can walk on empty cells */
+            if (cell == '.')
+            {
+                arrpush(queue, next);
             }
         }
     }
-
-    arena_scratch_destroy(arena, scratch);
-    cur.dir = -1;
-    cur.distance = -1;
-    return cur;
+    
+    if (first_step_dir >= 0)
+    {
+        result.dir = first_step_dir;
+        result.distance = 1;
+        result.pos.x = pos.x + dirs[first_step_dir].x;
+        result.pos.y = pos.y + dirs[first_step_dir].y;
+    }
+    
+    return result;
 }
 
 /* Function prototypes */
@@ -179,7 +287,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 512); /* 512MB arena */
     int result = 0;
     char *line = NULL;
     char *buff = NULL;
@@ -234,58 +342,96 @@ static int solve_part1(FILE *file)
     printf("width: %d, height: %d\n", width, height);
     printf("elf count: %d, gobblins count %d\n", TE, TG);
 
+    int round = 0;
     while (TE > 0 && TG > 0)
     {
+        if (round % 10 == 0)
+            fprintf(stderr, "Round %d: TE=%d TG=%d\n", round, TE, TG);
+        round++;
         qsort((void *)entities, arrlen(entities), sizeof(Vec2), &compar);
         for (i = 0; i < arrlen(entities); i++)
         {
-            Tile val = bhget(grid, entities[i]);
-            Map *e = NULL;
-            if (j == 23)
-            {
-                print_grid(grid, width);
-            }
+            size_t eidx;
+            Map *e = bhgetp(grid, entities[i]);
+            Tile val = e->value;
+
+            fprintf(stderr, "  Checking entity %zu at (%d,%d) type=%c\n", i, entities[i].x, entities[i].y, val.v);
 
             if (val.v == 'E' || val.v == 'G')
             {
                 Step move = make_move(grid, entities[i], val.v, val.v == 'G' ? 'E' : 'G', &arena);
+
+                fprintf(stderr, "    Move result: dir=%d dist=%d\n", move.dir, move.distance);
 
                 if (move.dir == -1)
                 {
                     continue;
                 }
 
-                if (move.distance > 1)
+                if (move.distance > 0 && move.dir != -1)
                 {
-                    Vec2 k = {0};
-                    k.x = entities[i].x + dirs[move.dir].x;
-                    k.y = entities[i].y + dirs[move.dir].y;
+                    Vec2 new_pos = {0};
+                    new_pos.x = entities[i].x + dirs[move.dir].x;
+                    new_pos.y = entities[i].y + dirs[move.dir].y;
 
-                    bhput(grid, k, val);
+                    bhput(grid, new_pos, val);
                     e = bhgetp(grid, entities[i]);
                     e->value.v = '.';
-                    entities[i] = k;
+                    entities[i] = new_pos;
                 }
 
-                if (move.distance <= 2)
+                /* Attack any adjacent enemy with lowest HP */
                 {
-                    e = bhgetp(grid, move.pos);
-                    e->value.hp -= ATTACK_POWER;
-                    for (k = 0; k < arrlen(entities); k++)
-                    {
-                        if (entities[k].x == move.pos.x && entities[k].y == move.pos.y)
-                            break;
-                    }
-                    if (e->value.hp <= 0)
-                    {
-                        TG -= e->value.v == 'G' ? 1 : 0;
-                        TE -= e->value.v == 'E' ? 1 : 0;
+                    Vec2 target_pos = {0};
+                    int min_hp = INT_MAX;
+                    int found_target = -1;
+                    size_t d;
+                    /* Reading order: up, down, left, right */
+                    static const Vec2 attack_dirs[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 
-                        e->value.v = '.';
-                        arrdeli(entities, k);
-                        if (k < i)
+                    for (d = 0; d < 4; d++)
+                    {
+                        Vec2 adj_pos = {0};
+                        adj_pos.x = entities[i].x + attack_dirs[d].x;
+                        adj_pos.y = entities[i].y + attack_dirs[d].y;
+                        
+                        int adj_idx = bhgeti(grid, adj_pos);
+                        if (adj_idx > -1)
                         {
-                            i--;
+                            Tile adj_tile = grid[adj_idx].value;
+                            char enemy_type = val.v == 'G' ? 'E' : 'G';
+                            
+                            if (adj_tile.v == enemy_type && adj_tile.hp > 0 && adj_tile.hp < min_hp)
+                            {
+                                min_hp = adj_tile.hp;
+                                target_pos = adj_pos;
+                                found_target = adj_idx;
+                            }
+                        }
+                    }
+
+                    if (found_target >= 0)
+                    {
+                        grid[found_target].value.hp -= ATTACK_POWER;
+                        if (grid[found_target].value.hp <= 0)
+                        {
+                            TG -= grid[found_target].value.v == 'G' ? 1 : 0;
+                            TE -= grid[found_target].value.v == 'E' ? 1 : 0;
+
+                            grid[found_target].value.v = '.';
+                            
+                            for (eidx = 0; eidx < arrlen(entities); eidx++)
+                            {
+                                if (entities[eidx].x == target_pos.x && entities[eidx].y == target_pos.y)
+                                {
+                                    arrdeli(entities, eidx);
+                                    if (eidx < i)
+                                    {
+                                        i--;
+                                    }
+                                    break;
+                                }
+                            }
                         }
                     }
                 }
@@ -302,7 +448,7 @@ static int solve_part1(FILE *file)
 
     printf("rounds: %zu, and sum %d, result %d\n", j, sum, (int)j * sum);
     arena_destroy(&arena);
-    return result;
+    return (int)j * sum;
 }
 
 /* Part 2 implementation */
