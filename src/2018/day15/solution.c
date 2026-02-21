@@ -71,12 +71,16 @@ static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 
 static int parse_input(FILE *file, ParsedInput *out, Arena *arena);
-static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death, FILE *trace_file, Arena *arena);
-static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start, char enemy_kind, Vec2 *dest, Arena *arena);
-static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos, char enemy_kind);
+static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death,
+                                       FILE *trace_file, Arena *arena);
+static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start,
+                         char enemy_kind, Vec2 *dest, Arena *arena);
+static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos,
+                                char enemy_kind);
 static int in_bounds(int x, int y, int width, int height);
 static int xy_to_index(int x, int y, int width);
-static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy, const Unit *units, int width, int height);
+static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy,
+                       const Unit *units, int width, int height);
 static int tracing_enabled(void);
 static int debug_moves_enabled(void);
 static int trace_round_limit(void);
@@ -207,7 +211,8 @@ static int trace_round_limit(void)
     return atoi(env);
 }
 
-static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy, const Unit *units, int width, int height)
+static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy,
+                       const Unit *units, int width, int height)
 {
     int y;
     if (!trace)
@@ -262,7 +267,8 @@ static void dump_trace(FILE *trace, const char *label, int round, const char *ti
     fflush(trace);
 }
 
-static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos, char enemy_kind)
+static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos,
+                                char enemy_kind)
 {
     int d;
     int best = -1;
@@ -304,7 +310,8 @@ static int select_attack_target(const int *occupancy, const Unit *units, int wid
     return best;
 }
 
-static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start, char enemy_kind, Vec2 *dest, Arena *arena)
+static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start,
+                         char enemy_kind, Vec2 *dest, Arena *arena)
 {
     Arena scratch = arena_scratch_create(arena, mega_byte * 4);
     BFSNode *queue = NULL;
@@ -424,10 +431,8 @@ static int bfs_next_step(const char *tiles, int width, int height, const int *oc
                 candidate.y = ny;
                 if (best_dist == -1 || dist[nindex] < best_dist ||
                     (dist[nindex] == best_dist &&
-                     (candidate.y < best_pos.y ||
-                      (candidate.y == best_pos.y && candidate.x < best_pos.x))) ||
-                    (dist[nindex] == best_dist &&
-                     candidate.y == best_pos.y && candidate.x == best_pos.x &&
+                     (candidate.y < best_pos.y || (candidate.y == best_pos.y && candidate.x < best_pos.x))) ||
+                    (dist[nindex] == best_dist && candidate.y == best_pos.y && candidate.x == best_pos.x &&
                      first_dir[nindex] < best_dir))
                 {
                     best_dist = dist[nindex];
@@ -464,7 +469,8 @@ static int bfs_next_step(const char *tiles, int width, int height, const int *oc
     return best_dir;
 }
 
-static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death, FILE *trace_file, Arena *arena)
+static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death,
+                                       FILE *trace_file, Arena *arena)
 {
     SimulationResult result;
     Arena scratch;
@@ -570,7 +576,8 @@ static SimulationResult run_simulation(const ParsedInput *input, int elf_attack,
             target_idx = select_attack_target(occupancy, units, input->width, input->height, unit->pos, enemy_kind);
             if (target_idx == -1)
             {
-                int dir = bfs_next_step(tiles, input->width, input->height, occupancy, units, unit->pos, enemy_kind, NULL, arena);
+                int dir = bfs_next_step(tiles, input->width, input->height, occupancy, units, unit->pos, enemy_kind,
+                                        NULL, arena);
                 if (dir >= 0)
                 {
                     int from_index = xy_to_index(unit->pos.x, unit->pos.y, input->width);
@@ -580,7 +587,8 @@ static SimulationResult run_simulation(const ParsedInput *input, int elf_attack,
                     occupancy[from_index] = -1;
                     unit->pos = step;
                     occupancy[xy_to_index(step.x, step.y, input->width)] = idx_unit;
-                    target_idx = select_attack_target(occupancy, units, input->width, input->height, unit->pos, enemy_kind);
+                    target_idx =
+                        select_attack_target(occupancy, units, input->width, input->height, unit->pos, enemy_kind);
                 }
             }
 
@@ -646,7 +654,8 @@ static SimulationResult run_simulation(const ParsedInput *input, int elf_attack,
 
     if (trace_file)
     {
-        fprintf(trace_file, "Outcome: %d rounds * %d hp = %d\n\n", result.completed_rounds, result.total_hp, result.completed_rounds * result.total_hp);
+        fprintf(trace_file, "Outcome: %d rounds * %d hp = %d\n\n", result.completed_rounds, result.total_hp,
+                result.completed_rounds * result.total_hp);
         fflush(trace_file);
     }
 
@@ -656,7 +665,7 @@ static SimulationResult run_simulation(const ParsedInput *input, int elf_attack,
 
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 64);
+    Arena arena = arena_create(mega_byte * 32);
     ParsedInput input;
     SimulationResult sim;
     FILE *trace_file = NULL;
