@@ -5,11 +5,11 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/src",
-                "/usr/local/Cellar/gsl/2.8/include",
-                "/usr/local/include",
+                "/opt/homebrew/opt/gsl/include",
+                "/opt/homebrew/opt/llvm/include",
                 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
-                "/Library/Developer/CommandLineTools/usr/include/c++/v1",
-                "/Library/Developer/CommandLineTools/usr/lib/clang/14.0.0/include"
+                "/opt/homebrew/opt/llvm/include/c++/v1",
+                "/Library/Developer/CommandLineTools/usr/lib/clang/21/include"
             ],
             "defines": [
                 "AOC_IMPLEMENTATION",
@@ -18,12 +18,12 @@
             "macFrameworkPath": [
                 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks"
             ],
-            "compilerPath": "/usr/local/opt/llvm/bin/clang",
+            "compilerPath": "/opt/homebrew/opt/llvm/bin/clang",
             "cStandard": "c89",
             "cppStandard": "c++17",
             "intelliSenseMode": "macos-clang-x64",
             "compilerArgs": [
-                "-I/usr/local/Cellar/gsl/2.8/include"
+                "-I/opt/homebrew/opt/gsl/include"
             ]
         }
     ],
