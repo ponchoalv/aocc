@@ -97,29 +97,34 @@ void bori(int *state, int a, int b, int c)
 /* setr (set register) copies the contents of register A into register C. (Input B is ignored.) */
 void setr(int *state, int a, int b, int c)
 {
+    (void)b;
     state[c] = state[a];
 }
 /* seti (set immediate) stores value A into register C. (Input B is ignored.) */
 void seti(int *state, int a, int b, int c)
 {
+    (void)b;
     state[c] = a;
 }
 
 /* Greater-than testing: */
 
-/* gtir (greater-than immediate/register) sets register C to 1 if value A is greater than register B. Otherwise, register C is set to 0. */
+/* gtir (greater-than immediate/register) sets register C to 1 if value A is greater than register B. Otherwise,
+ * register C is set to 0. */
 void gtir(int *state, int a, int b, int c)
 {
     state[c] = a > state[b];
 }
 
-/* gtri (greater-than register/immediate) sets register C to 1 if register A is greater than value B. Otherwise, register C is set to 0. */
+/* gtri (greater-than register/immediate) sets register C to 1 if register A is greater than value B. Otherwise,
+ * register C is set to 0. */
 void gtri(int *state, int a, int b, int c)
 {
     state[c] = state[a] > b;
 }
 
-/* gtrr (greater-than register/register) sets register C to 1 if register A is greater than register B. Otherwise, register C is set to 0. */
+/* gtrr (greater-than register/register) sets register C to 1 if register A is greater than register B. Otherwise,
+ * register C is set to 0. */
 void gtrr(int *state, int a, int b, int c)
 {
     state[c] = state[a] > state[b];
@@ -127,17 +132,20 @@ void gtrr(int *state, int a, int b, int c)
 
 /* Equality testing: */
 
-/* eqir (equal immediate/register) sets register C to 1 if value A is equal to register B. Otherwise, register C is set to 0. */
+/* eqir (equal immediate/register) sets register C to 1 if value A is equal to register B. Otherwise, register C is set
+ * to 0. */
 void eqir(int *state, int a, int b, int c)
 {
     state[c] = a == state[b];
 }
-/* eqri (equal register/immediate) sets register C to 1 if register A is equal to value B. Otherwise, register C is set to 0. */
+/* eqri (equal register/immediate) sets register C to 1 if register A is equal to value B. Otherwise, register C is set
+ * to 0. */
 void eqri(int *state, int a, int b, int c)
 {
     state[c] = state[a] == b;
 }
-/* eqrr (equal register/register) sets register C to 1 if register A is equal to register B. Otherwise, register C is set to 0. */
+/* eqrr (equal register/register) sets register C to 1 if register A is equal to register B. Otherwise, register C is
+ * set to 0. */
 void eqrr(int *state, int a, int b, int c)
 {
     state[c] = state[a] == state[b];
@@ -145,25 +153,62 @@ void eqrr(int *state, int a, int b, int c)
 
 int state_eq(State lhs, State rhs)
 {
-    return (lhs[0] == rhs[0] &&
-        lhs[1] == rhs[1] &&
-        lhs[2] == rhs[2] &&
-        lhs[3] == rhs[3]);
+    return (lhs[0] == rhs[0] && lhs[1] == rhs[1] && lhs[2] == rhs[2] && lhs[3] == rhs[3]);
 }
 
-int count_instructions (void (*instructions[TOTAL_INSTRUCTIONS])(int*, int, int, int), Eval eval)
+int count_instructions_part_2(void (*instructions[TOTAL_INSTRUCTIONS])(int *, int, int, int), Eval eval, int *matches, int *one_match)
 {
     size_t i = 0;
     int total = 0;
-    for (i = 0; i < TOTAL_INSTRUCTIONS; i++)
+    int matched = -1;
+    for (i = 0, matched = -1; i < TOTAL_INSTRUCTIONS; i++)
     {
         int *state = malloc(sizeof(State));
+        if (one_match[i] != -1) continue;
         memcpy(state, eval.before, sizeof(State));
-        instructions[i](state, eval.instruction.a, eval.instruction.b,eval.instruction.c);
-        total += state_eq(state, eval.after);
+        instructions[i](state, eval.instruction.a, eval.instruction.b, eval.instruction.c);
+        matched = state_eq(state, eval.after);
+
+        if (matched)
+        {
+            matches[i] = eval.instruction.opcode;
+        }
+
+        total += matched;
     }
 
     return total;
+}
+
+int count_instructions(void (*instructions[TOTAL_INSTRUCTIONS])(int *, int, int, int), Eval eval)
+{
+    size_t i = 0;
+    int total = 0;
+    int matched = -1;
+    for (i = 0, matched = -1; i < TOTAL_INSTRUCTIONS; i++)
+    {
+        int *state = malloc(sizeof(State));
+        memcpy(state, eval.before, sizeof(State));
+        instructions[i](state, eval.instruction.a, eval.instruction.b, eval.instruction.c);
+        matched = state_eq(state, eval.after);
+        total += matched;
+        if (total >= 3 ) return total;
+    }
+
+    return total;
+}
+
+
+int find_matched_idx(int *matches, int total_instructions)
+{
+    int i = 0;
+    for(i = 0; i<total_instructions; i++)
+    {
+        if (matches[i] != -1) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 /* Function prototypes */
@@ -171,18 +216,32 @@ static int solve_part1(FILE *file);
 static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 
-static void (*instructions[TOTAL_INSTRUCTIONS])(int*, int, int, int) = {&addr, &addi, &mulr, &muli, &banr, &bani, &borr, &bori, &setr, &seti, &gtir, &gtri, &gtrr, &eqir, &eqri, &eqrr};
-
+static void (*instructions[TOTAL_INSTRUCTIONS])(int *, int, int, int) = {
+    &addr, &addi, &mulr, &muli, &banr, &bani, &borr, &bori, &setr, &seti, &gtir, &gtri, &gtrr, &eqir, &eqri, &eqrr};
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
+    int total = 0;
     char line[256];
     Eval *evals = NULL;
     Eval eval = {0};
     size_t idx = 0;
+    int one_match[TOTAL_INSTRUCTIONS] = {0};
+    int translate_opcode[TOTAL_INSTRUCTIONS] = {0};
+    int i = 0;
+
+    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
+    {
+        one_match[i] = -1;
+    }
+
+    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
+    {
+        translate_opcode[i] = -1;
+    }
 
     arrinit(evals, &arena);
 
@@ -226,16 +285,21 @@ static int solve_part1(FILE *file)
 
     arrforeach(idx, eval, evals)
     {
-        /* printf("Before: [%d, %d, %d, %d]\n%d %d %d %d\nAfter:  [%d, %d, %d, %d]\n\n", eval.before[0], eval.before[1], */
+        /* printf("Before: [%d, %d, %d, %d]\n%d %d %d %d\nAfter:  [%d, %d, %d, %d]\n\n", eval.before[0], eval.before[1],
+         */
         /*        eval.before[2], eval.before[3], eval.instruction.opcode, eval.instruction.a, eval.instruction.b, */
         /*        eval.instruction.c, eval.after[0], eval.after[1], eval.after[2], eval.after[3]); */
 
-        if (count_instructions(instructions, eval) >= 3)
+        int cur = count_instructions(instructions, eval);
+        /* printf("op code %d got this instructions matched %d\n", eval.instruction.opcode, cur); */
+        total++;
+        if (cur >= 3)
         {
             result++;
         }
     }
 
+    printf("total calibration evals: %d\n", total);
     arena_destroy(&arena);
     return result;
 }
@@ -245,17 +309,103 @@ static int solve_part2(FILE *file)
 {
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
+    int total = 0;
     char line[256];
+    Eval *evals = NULL;
+    Eval eval = {0};
+    size_t idx = 0;
+    int one_match[TOTAL_INSTRUCTIONS] = {0};
+    int translate_opcode[TOTAL_INSTRUCTIONS] = {0};
+    int i = 0;
 
-    /* TODO: Implement part 2 solution here */
-
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
+    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
     {
-        /* TODO: Process each line */
-        result++;
+        one_match[i] = -1;
     }
 
+    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
+    {
+        translate_opcode[i] = -1;
+    }
+
+    arrinit(evals, &arena);
+
+    /* TODO: Implement part 1 solution here
+     * Example: reading line by line
+     * Example: reading integers directly
+     * int value;
+     */
+
+    while (fgets(line, sizeof(line), file))
+    {
+        // Process each line
+        // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
+        State before_reg = {0};
+        State after_reg = {0};
+        Instruction instruction = {0};
+
+        if (sscanf(line, "Before: [%d, %d, %d, %d]\n", &before_reg[0], &before_reg[1], &before_reg[2],
+                   &before_reg[3]) == 4)
+        {
+            memcpy(eval.before, before_reg, sizeof(int[4]));
+            /* printf("the values scanned are: %d, %d, %d, %d\n", before_reg[0], before_reg[1], before_reg[2], */
+            /*        before_reg[3]); */
+        }
+        else if (sscanf(line, "%d %d %d %d\n", &instruction.opcode, &instruction.a, &instruction.b, &instruction.c) ==
+                 4)
+        {
+            eval.instruction = instruction;
+            /* printf("the instruction is: %d, %d, %d, %d\n", instruction.opcode, instruction.a, instruction.b, */
+            /*        instruction.c); */
+        }
+        else if (sscanf(line, "After:  [%d, %d, %d, %d]\n", &after_reg[0], &after_reg[1], &after_reg[2],
+                        &after_reg[3]) == 4)
+        {
+            memcpy(eval.after, after_reg, sizeof(int[4]));
+            arrpush(evals, eval);
+            /* printf("the values scanned after are: %d, %d, %d, %d\n", after_reg[0], after_reg[1], after_reg[2], */
+            /*        after_reg[3]); */
+        }
+    }
+
+  start_test_scan:
+    arrforeach(idx, eval, evals)
+    {
+        /* printf("Before: [%d, %d, %d, %d]\n%d %d %d %d\nAfter:  [%d, %d, %d, %d]\n\n", eval.before[0], eval.before[1],
+         */
+        /*        eval.before[2], eval.before[3], eval.instruction.opcode, eval.instruction.a, eval.instruction.b, */
+        /*        eval.instruction.c, eval.after[0], eval.after[1], eval.after[2], eval.after[3]); */
+        int matches[TOTAL_INSTRUCTIONS] = {0};
+        int cur = 0;
+        for (i = 0; i < TOTAL_INSTRUCTIONS; i++)
+        {
+            matches[i] = -1;
+        }
+
+        cur = count_instructions_part_2(instructions, eval, matches, one_match);
+        /* printf("op code %d got this instructions matched %d\n", eval.instruction.opcode, cur); */
+        total++;
+        if (cur >= 3)
+        {
+            result++;
+        }
+
+        if (cur == 1)
+        {
+            /* printf("[MATCH] op code %d got this instructions matched %d\n", eval.instruction.opcode, find_matched_idx(matches, TOTAL_INSTRUCTIONS)); */
+            translate_opcode[eval.instruction.opcode] = find_matched_idx(matches, TOTAL_INSTRUCTIONS);
+            one_match[translate_opcode[eval.instruction.opcode]] = eval.instruction.opcode;
+
+            goto start_test_scan;
+        }
+    }
+
+    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
+    {
+        printf("the code %d -> %d\n", i, translate_opcode[i]);
+    }
+
+    printf("total calibration evals: %d\n", total);
     arena_destroy(&arena);
     return result;
 }
