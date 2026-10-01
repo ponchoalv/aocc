@@ -175,6 +175,11 @@ int count_instructions_part_2(void (*instructions[TOTAL_INSTRUCTIONS])(int *, in
         }
 
         total += matched;
+
+        if (total > 1)
+        {
+            return 2;
+        }
     }
 
     return total;
@@ -229,19 +234,6 @@ static int solve_part1(FILE *file)
     Eval *evals = NULL;
     Eval eval = {0};
     size_t idx = 0;
-    int one_match[TOTAL_INSTRUCTIONS] = {0};
-    int translate_opcode[TOTAL_INSTRUCTIONS] = {0};
-    int i = 0;
-
-    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
-    {
-        one_match[i] = -1;
-    }
-
-    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
-    {
-        translate_opcode[i] = -1;
-    }
 
     arrinit(evals, &arena);
 
@@ -309,14 +301,18 @@ static int solve_part2(FILE *file)
 {
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
-    int total = 0;
+    /* int total = 0; */
     char line[256];
     Eval *evals = NULL;
+    Instruction *program = NULL;
     Eval eval = {0};
     size_t idx = 0;
     int one_match[TOTAL_INSTRUCTIONS] = {0};
     int translate_opcode[TOTAL_INSTRUCTIONS] = {0};
+    int processing_program = 0;
     int i = 0;
+    State program_result = {0};
+    Instruction curr_ins = {0};
 
     for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
     {
@@ -329,6 +325,7 @@ static int solve_part2(FILE *file)
     }
 
     arrinit(evals, &arena);
+    arrinit(program, &arena);
 
     /* TODO: Implement part 1 solution here
      * Example: reading line by line
@@ -347,6 +344,7 @@ static int solve_part2(FILE *file)
         if (sscanf(line, "Before: [%d, %d, %d, %d]\n", &before_reg[0], &before_reg[1], &before_reg[2],
                    &before_reg[3]) == 4)
         {
+            processing_program = 0;
             memcpy(eval.before, before_reg, sizeof(int[4]));
             /* printf("the values scanned are: %d, %d, %d, %d\n", before_reg[0], before_reg[1], before_reg[2], */
             /*        before_reg[3]); */
@@ -354,7 +352,13 @@ static int solve_part2(FILE *file)
         else if (sscanf(line, "%d %d %d %d\n", &instruction.opcode, &instruction.a, &instruction.b, &instruction.c) ==
                  4)
         {
-            eval.instruction = instruction;
+            if (processing_program == 1)
+            {
+                arrpush(program, instruction);
+            } else
+            {
+                eval.instruction = instruction;
+            }
             /* printf("the instruction is: %d, %d, %d, %d\n", instruction.opcode, instruction.a, instruction.b, */
             /*        instruction.c); */
         }
@@ -365,6 +369,9 @@ static int solve_part2(FILE *file)
             arrpush(evals, eval);
             /* printf("the values scanned after are: %d, %d, %d, %d\n", after_reg[0], after_reg[1], after_reg[2], */
             /*        after_reg[3]); */
+        } else if (line[0] == '\n')
+        {
+            processing_program = 1;
         }
     }
 
@@ -384,7 +391,7 @@ static int solve_part2(FILE *file)
 
         cur = count_instructions_part_2(instructions, eval, matches, one_match);
         /* printf("op code %d got this instructions matched %d\n", eval.instruction.opcode, cur); */
-        total++;
+        /* total++; */
         if (cur >= 3)
         {
             result++;
@@ -400,12 +407,20 @@ static int solve_part2(FILE *file)
         }
     }
 
-    for (i = 0; i<TOTAL_INSTRUCTIONS; i++)
+    /* for (i = 0; i<TOTAL_INSTRUCTIONS; i++) */
+    /* { */
+    /*     printf("the code %d -> %d\n", i, translate_opcode[i]); */
+    /* } */
+
+    /* printf("program length %lu\n", arrlen(program)); */
+
+    arrforeach(idx, curr_ins, program)
     {
-        printf("the code %d -> %d\n", i, translate_opcode[i]);
+        instructions[translate_opcode[curr_ins.opcode]](program_result, curr_ins.a, curr_ins.b, curr_ins.c);
     }
 
-    printf("total calibration evals: %d\n", total);
+    /* printf("total calibration evals: %d\n", total); */
+    result = program_result[0];
     arena_destroy(&arena);
     return result;
 }
