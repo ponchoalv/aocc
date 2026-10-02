@@ -1,790 +1,514 @@
 /* Advent of Code 2018 - Day 15: Beverage Bandits
- * Keep this file C89 compatible (GNU89 allows // comments).
+ * A round takes a snapshot of the turn order. Each living unit then:
+ *   1. Checks whether any enemies remain.
+ *   2. Moves one square if no enemy is beside it.
+ *   3. Attacks the adjacent enemy with the fewest hit points.
+ * The outcome is completed rounds * remaining hit points.
  */
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 
-#define ARENA_IMPLEMENTATION
-#include "../../../libs/arena.h"
-
-#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
-#define PCH_FREE(A, P) ((void)0)
-
 #define PCH_DS_IMPLEMENTATION
-#include "../../../libs/pch_ds.h"
+#include "pch_ds.h"
 
-#define ATTACK_POWER 3
-#define HIT_POINTS 200
+#define STARTING_HIT_POINTS 200
+#define NORMAL_ATTACK_POWER 3
 
-typedef struct Vec2
+typedef struct
 {
     int x;
     int y;
-} Vec2;
+} Position;
 
-typedef struct UnitTemplate
+typedef struct
 {
-    Vec2 pos;
-    char kind;
-} UnitTemplate;
+    Position position;
+    char faction; /* 'E' for Elf, 'G' for Goblin. */
+    int hit_points; /* A unit is dead when this is zero or less. */
+    int attack_power;
+} Unit;
 
-typedef struct ParsedInput
+typedef struct
 {
     int width;
     int height;
-    char *base_tiles; /* '.' or '#' */
-    UnitTemplate *templates;
-} ParsedInput;
+    char *tiles; /* The cave itself: walls '#' and open squares '.'. */
+    Unit *starting_units;
+} Cave;
 
-typedef struct Unit
+typedef struct
 {
-    Vec2 pos;
-    int hp;
-    int attack;
-    char kind;
-    int alive;
-    int id;
-} Unit;
+    const Cave *cave;
+    Unit *units;
+    int *unit_at_square; /* Unit index, or -1 for an unoccupied square. */
+    int *turn_order;
+    int living_elves;
+    int living_goblins;
+    int elf_died;
+    /* Reused when finding paths; each square enters the queue at most once. */
+    int *distances;
+    Position *search_queue;
+} Battle;
 
-typedef struct SimulationResult
+typedef struct
 {
     int completed_rounds;
-    int total_hp;
-    int elves_alive;
-    int goblins_alive;
+    int remaining_hit_points;
     int elf_died;
-} SimulationResult;
+    int elves_won;
+} CombatResult;
 
-typedef struct BFSNode
+/* Adjacent squares in reading order: up, left, right, down. */
+static const Position adjacent_directions[] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}};
+
+static Position adjacent_square(Position position, int direction)
 {
-    Vec2 pos;
-    int dist;
-} BFSNode;
-
-static const Vec2 reading_dirs[4] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}}; /* up, left, right, down */
-
-static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
-
-static int parse_input(FILE *file, ParsedInput *out, Arena *arena);
-static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death,
-                                       FILE *trace_file, Arena *arena);
-static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start,
-                         char enemy_kind, Vec2 *dest, Arena *arena);
-static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos,
-                                char enemy_kind);
-static int in_bounds(int x, int y, int width, int height);
-static int xy_to_index(int x, int y, int width);
-static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy,
-                       const Unit *units, int width, int height);
-static int tracing_enabled(void);
-static int debug_moves_enabled(void);
-static int trace_round_limit(void);
-
-static Unit *g_sort_units = NULL;
-
-static int order_compar(const void *a, const void *b)
-{
-    const int ia = *(const int *)a;
-    const int ib = *(const int *)b;
-    const Unit *ua = g_sort_units + ia;
-    const Unit *ub = g_sort_units + ib;
-    if (ua->pos.y != ub->pos.y)
-    {
-        return ua->pos.y - ub->pos.y;
-    }
-    return ua->pos.x - ub->pos.x;
+    position.x += adjacent_directions[direction].x;
+    position.y += adjacent_directions[direction].y;
+    return position;
 }
 
-static int xy_to_index(int x, int y, int width)
+static int square_index(const Cave *cave, Position position)
 {
-    return y * width + x;
+    return position.y * cave->width + position.x;
 }
 
-static int in_bounds(int x, int y, int width, int height)
+static int inside_cave(const Cave *cave, Position position)
 {
-    return x >= 0 && x < width && y >= 0 && y < height;
+    return position.x >= 0 && position.x < cave->width &&
+           position.y >= 0 && position.y < cave->height;
 }
 
-static int parse_input(FILE *file, ParsedInput *out, Arena *arena)
+static int earlier_in_reading_order(Position first, Position second)
+{
+    return first.y < second.y || (first.y == second.y && first.x < second.x);
+}
+
+static int is_open_square(const Battle *battle, Position position)
+{
+    int square;
+    if (!inside_cave(battle->cave, position))
+        return 0;
+    square = square_index(battle->cave, position);
+    return battle->cave->tiles[square] == '.' && battle->unit_at_square[square] == -1;
+}
+
+static void free_cave(Cave *cave)
+{
+    arrfree(cave->tiles);
+    arrfree(cave->starting_units);
+}
+
+static int read_cave(FILE *file, Cave *cave)
 {
     char *line = NULL;
-    size_t linecap = 0;
-    ssize_t linelen;
-    int width = -1;
-    int height = 0;
-    char *base_tiles = NULL;
-    UnitTemplate *templates = NULL;
+    size_t line_capacity = 0;
+    ssize_t line_length;
+    memset(cave, 0, sizeof(*cave));
 
-    arrinit(base_tiles, arena);
-    arrinit(templates, arena);
-
-    while ((linelen = getline(&line, &linecap, file)) != -1)
+    while ((line_length = getline(&line, &line_capacity, file)) != -1)
     {
-        size_t len = (size_t)linelen;
-        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
-        {
-            len--;
-        }
-        if (len == 0)
-        {
+        size_t length = (size_t)line_length;
+        size_t x;
+        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r'))
+            length--;
+        if (length == 0)
             continue;
-        }
-        if (width == -1)
+        if (length > INT_MAX)
+            goto invalid_cave;
+        if (cave->width == 0)
+            cave->width = (int)length;
+        if ((int)length != cave->width || cave->height >= INT_MAX / cave->width)
+            goto invalid_cave;
+
+        for (x = 0; x < length; x++)
         {
-            width = (int)len;
-        }
-        if ((int)len != width)
-        {
-            fprintf(stderr, "Invalid line width at y=%d\n", height);
-            free(line);
-            return 0;
-        }
-        {
-            size_t x;
-            for (x = 0; x < len; x++)
+            char tile = line[x];
+            if (tile != '#' && tile != '.' && tile != 'E' && tile != 'G')
+                goto invalid_cave;
+            arrpush(cave->tiles, tile == '#' ? '#' : '.');
+            if (tile == 'E' || tile == 'G')
             {
-                char c = line[x];
-                char base = (c == '#') ? '#' : '.';
-                Vec2 pos;
-                pos.x = (int)x;
-                pos.y = height;
-                arrpush(base_tiles, base);
-                if (c == 'E' || c == 'G')
-                {
-                    UnitTemplate temp;
-                    temp.pos = pos;
-                    temp.kind = c;
-                    arrpush(templates, temp);
-                }
+                Unit unit;
+                unit.position.x = (int)x;
+                unit.position.y = cave->height;
+                unit.faction = tile;
+                unit.hit_points = STARTING_HIT_POINTS;
+                unit.attack_power = NORMAL_ATTACK_POWER;
+                arrpush(cave->starting_units, unit);
             }
         }
-        height++;
+        cave->height++;
     }
-
+    if (cave->height == 0 || ferror(file))
+        goto invalid_cave;
     free(line);
+    return 1;
 
-    if (width <= 0 || height <= 0)
+invalid_cave:
+    fprintf(stderr, "Invalid cave: expected a rectangular map using #, ., E and G\n");
+    free(line);
+    free_cave(cave);
+    return 0;
+}
+
+static void free_battle(Battle *battle)
+{
+    arrfree(battle->units);
+    free(battle->unit_at_square);
+    free(battle->turn_order);
+    free(battle->distances);
+    free(battle->search_queue);
+}
+
+static int start_battle(const Cave *cave, int elf_attack_power, Battle *battle)
+{
+    int square_count = cave->width * cave->height;
+    size_t unit_index;
+    int square;
+    memset(battle, 0, sizeof(*battle));
+    battle->cave = cave;
+    battle->unit_at_square = malloc((size_t)square_count * sizeof(int));
+    battle->turn_order = malloc((arrlen(cave->starting_units) + 1) * sizeof(int));
+    battle->distances = malloc((size_t)square_count * sizeof(int));
+    battle->search_queue = malloc((size_t)square_count * sizeof(Position));
+    if (!battle->unit_at_square || !battle->turn_order || !battle->distances || !battle->search_queue)
     {
-        fprintf(stderr, "Empty or invalid grid\n");
+        fprintf(stderr, "Could not allocate battle state\n");
+        free_battle(battle);
         return 0;
     }
-
-    out->width = width;
-    out->height = height;
-    out->base_tiles = base_tiles;
-    out->templates = templates;
+    for (square = 0; square < square_count; square++)
+        battle->unit_at_square[square] = -1;
+    for (unit_index = 0; unit_index < arrlen(cave->starting_units); unit_index++)
+    {
+        Unit unit = cave->starting_units[unit_index];
+        if (unit.faction == 'E')
+        {
+            unit.attack_power = elf_attack_power;
+            battle->living_elves++;
+        }
+        else
+            battle->living_goblins++;
+        arrpush(battle->units, unit);
+        battle->unit_at_square[square_index(cave, unit.position)] = (int)unit_index;
+    }
     return 1;
 }
 
-static int tracing_enabled(void)
+/* Breadth-first search: visit squares in layers of distance from the origin. */
+static void find_distances(Battle *battle, Position origin, int maximum_distance)
 {
-    const char *env = getenv("DAY15_TRACE");
-    if (!env)
-    {
-        return 0;
-    }
-    return env[0] != '\0';
-}
+    int square;
+    int queue_front = 0, queue_end = 0;
+    for (square = 0; square < battle->cave->width * battle->cave->height; square++)
+        battle->distances[square] = -1;
+    battle->distances[square_index(battle->cave, origin)] = 0;
+    battle->search_queue[queue_end++] = origin;
 
-static int debug_moves_enabled(void)
-{
-    const char *env = getenv("DAY15_DEBUG_MOVES");
-    if (!env)
+    while (queue_front < queue_end)
     {
-        return 0;
-    }
-    return env[0] != '\0';
-}
-
-static int trace_round_limit(void)
-{
-    const char *env = getenv("DAY15_TRACE_LIMIT");
-    if (!env || env[0] == '\0')
-    {
-        return -1;
-    }
-    return atoi(env);
-}
-
-static void dump_trace(FILE *trace, const char *label, int round, const char *tiles, const int *occupancy,
-                       const Unit *units, int width, int height)
-{
-    int y;
-    if (!trace)
-    {
-        return;
-    }
-    if (label)
-    {
-        fprintf(trace, "%s\n", label);
-    }
-    else if (round == 0)
-    {
-        fprintf(trace, "Initially:\n");
-    }
-    else
-    {
-        fprintf(trace, "After %d rounds:\n", round);
-    }
-    for (y = 0; y < height; y++)
-    {
-        int x;
-        int first = 1;
-        for (x = 0; x < width; x++)
+        Position current = battle->search_queue[queue_front++];
+        int distance = battle->distances[square_index(battle->cave, current)];
+        int direction;
+        if (distance >= maximum_distance)
+            continue;
+        for (direction = 0; direction < 4; direction++)
         {
-            int idx = xy_to_index(x, y, width);
-            int occ = occupancy[idx];
-            char ch = tiles[idx];
-            if (occ >= 0 && units[occ].alive)
+            Position next = adjacent_square(current, direction);
+            if (!is_open_square(battle, next))
+                continue;
+            square = square_index(battle->cave, next);
+            if (battle->distances[square] != -1)
+                continue;
+            battle->distances[square] = distance + 1;
+            battle->search_queue[queue_end++] = next;
+        }
+    }
+}
+
+static int choose_attack_target(const Battle *battle, const Unit *attacker)
+{
+    int target = -1;
+    int direction;
+    for (direction = 0; direction < 4; direction++)
+    {
+        Position position = adjacent_square(attacker->position, direction);
+        int enemy;
+        if (!inside_cave(battle->cave, position))
+            continue;
+        enemy = battle->unit_at_square[square_index(battle->cave, position)];
+        if (enemy == -1 || battle->units[enemy].faction == attacker->faction)
+            continue;
+        /* Equal hit points keep the first enemy found in reading order. */
+        if (target == -1 || battle->units[enemy].hit_points < battle->units[target].hit_points)
+            target = enemy;
+    }
+    return target;
+}
+
+static int move_toward_enemy(Battle *battle, int unit_index)
+{
+    Unit *unit = &battle->units[unit_index];
+    Position destination = {-1, -1};
+    int shortest_distance = -1;
+    size_t enemy_index;
+    int direction;
+
+    /* First choose the nearest reachable square beside any enemy.
+     * Equal distances are resolved by the destination's reading order. */
+    find_distances(battle, unit->position, INT_MAX);
+    for (enemy_index = 0; enemy_index < arrlen(battle->units); enemy_index++)
+    {
+        Unit *enemy = &battle->units[enemy_index];
+        if (enemy->hit_points <= 0 || enemy->faction == unit->faction)
+            continue;
+        for (direction = 0; direction < 4; direction++)
+        {
+            Position candidate = adjacent_square(enemy->position, direction);
+            int distance;
+            if (!is_open_square(battle, candidate))
+                continue;
+            distance = battle->distances[square_index(battle->cave, candidate)];
+            if (distance == -1)
+                continue;
+            if (shortest_distance == -1 || distance < shortest_distance ||
+                (distance == shortest_distance && earlier_in_reading_order(candidate, destination)))
             {
-                ch = units[occ].kind;
+                destination = candidate;
+                shortest_distance = distance;
             }
-            fputc(ch, trace);
+        }
+    }
+    if (shortest_distance == -1)
+    {
+        const char *debug = getenv("DAY15_DEBUG_MOVES");
+        if (debug && debug[0])
+            fprintf(stderr, "No reachable targets for %c at (%d,%d)\n",
+                    unit->faction, unit->position.x, unit->position.y);
+        return 0;
+    }
+
+    /* Then measure from that destination and take the first adjacent square
+     * in reading order that is one step closer. */
+    find_distances(battle, destination, shortest_distance - 1);
+    for (direction = 0; direction < 4; direction++)
+    {
+        Position step = adjacent_square(unit->position, direction);
+        if (is_open_square(battle, step) &&
+            battle->distances[square_index(battle->cave, step)] == shortest_distance - 1)
+        {
+            battle->unit_at_square[square_index(battle->cave, unit->position)] = -1;
+            unit->position = step;
+            battle->unit_at_square[square_index(battle->cave, step)] = unit_index;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Return whether this turn moved or attacked. */
+static int take_turn(Battle *battle, int unit_index)
+{
+    Unit *attacker = &battle->units[unit_index];
+    int target_index = choose_attack_target(battle, attacker);
+    int moved = 0;
+    Unit *target;
+    if (target_index == -1)
+    {
+        moved = move_toward_enemy(battle, unit_index);
+        target_index = choose_attack_target(battle, attacker);
+    }
+    if (target_index == -1)
+        return moved;
+
+    target = &battle->units[target_index];
+    target->hit_points -= attacker->attack_power;
+    if (target->hit_points <= 0)
+    {
+        battle->unit_at_square[square_index(battle->cave, target->position)] = -1;
+        if (target->faction == 'E')
+        {
+            battle->living_elves--;
+            battle->elf_died = 1;
+        }
+        else
+            battle->living_goblins--;
+    }
+    return 1;
+}
+
+static void print_battle(FILE *trace, const Battle *battle, int completed_rounds)
+{
+    int x, y;
+    if (!trace)
+        return;
+    if (completed_rounds == 0)
+        fprintf(trace, "Initially:\n");
+    else
+        fprintf(trace, "After %d rounds:\n", completed_rounds);
+    for (y = 0; y < battle->cave->height; y++)
+    {
+        int first_unit = 1;
+        for (x = 0; x < battle->cave->width; x++)
+        {
+            int square = y * battle->cave->width + x;
+            int unit = battle->unit_at_square[square];
+            fputc(unit == -1 ? battle->cave->tiles[square] : battle->units[unit].faction, trace);
         }
         fputs("   ", trace);
-        for (x = 0; x < width; x++)
+        for (x = 0; x < battle->cave->width; x++)
         {
-            int idx = xy_to_index(x, y, width);
-            int occ = occupancy[idx];
-            if (occ >= 0 && units[occ].alive)
-            {
-                if (!first)
-                {
-                    fputs(", ", trace);
-                }
-                fprintf(trace, "%c(%d)", units[occ].kind, units[occ].hp);
-                first = 0;
-            }
+            int unit = battle->unit_at_square[y * battle->cave->width + x];
+            if (unit == -1)
+                continue;
+            if (!first_unit)
+                fputs(", ", trace);
+            fprintf(trace, "%c(%d)", battle->units[unit].faction, battle->units[unit].hit_points);
+            first_unit = 0;
         }
         fputc('\n', trace);
     }
     fputc('\n', trace);
-    fflush(trace);
 }
 
-static int select_attack_target(const int *occupancy, const Unit *units, int width, int height, Vec2 pos,
-                                char enemy_kind)
+static CombatResult run_combat(const Cave *cave, int elf_attack_power, int stop_on_elf_death, FILE *trace)
 {
-    int d;
-    int best = -1;
-    for (d = 0; d < 4; d++)
+    Battle battle;
+    CombatResult result = {0, 0, 0, 0};
+    const char *limit = getenv("DAY15_TRACE_LIMIT");
+    int trace_limit = limit && limit[0] ? atoi(limit) : -1;
+    size_t unit_index;
+    if (!start_battle(cave, elf_attack_power, &battle))
     {
-        int nx = pos.x + reading_dirs[d].x;
-        int ny = pos.y + reading_dirs[d].y;
-        if (!in_bounds(nx, ny, width, height))
-        {
-            continue;
-        }
-        {
-            int idx = xy_to_index(nx, ny, width);
-            int occ = occupancy[idx];
-            if (occ >= 0 && units[occ].alive && units[occ].kind == enemy_kind)
-            {
-                if (best == -1)
-                {
-                    best = occ;
-                }
-                else if (units[occ].hp < units[best].hp)
-                {
-                    best = occ;
-                }
-                else if (units[occ].hp == units[best].hp)
-                {
-                    if (units[occ].pos.y < units[best].pos.y)
-                    {
-                        best = occ;
-                    }
-                    else if (units[occ].pos.y == units[best].pos.y && units[occ].pos.x < units[best].pos.x)
-                    {
-                        best = occ;
-                    }
-                }
-            }
-        }
-    }
-    return best;
-}
-
-static int bfs_next_step(const char *tiles, int width, int height, const int *occupancy, const Unit *units, Vec2 start,
-                         char enemy_kind, Vec2 *dest, Arena *arena)
-{
-    Arena scratch = arena_scratch_create(arena, mega_byte * 4);
-    BFSNode *queue = NULL;
-    int *dist = NULL;
-    int *first_dir = NULL;
-    int total = width * height;
-    int best_dist = -1;
-    int best_dir = -1;
-    Vec2 best_pos;
-    int dir_idx;
-
-    arrinit(queue, &scratch);
-    dist = (int *)arena_malloc(&scratch, (long)total * (long)sizeof(int), (long)sizeof(int));
-    first_dir = (int *)arena_malloc(&scratch, (long)total * (long)sizeof(int), (long)sizeof(int));
-    if (!dist || !first_dir)
-    {
-        arena_scratch_destroy(arena, scratch);
-        return -1;
-    }
-    {
-        int i;
-        for (i = 0; i < total; i++)
-        {
-            dist[i] = -1;
-            first_dir[i] = -1;
-        }
-    }
-
-    {
-        BFSNode start_node;
-        int start_index = xy_to_index(start.x, start.y, width);
-        start_node.pos = start;
-        start_node.dist = 0;
-        renq(queue, start_node);
-        dist[start_index] = 0;
-        first_dir[start_index] = -1;
-    }
-
-    rinit(queue, &scratch);
-    if (!queue)
-    {
-        arena_scratch_destroy(arena, scratch);
-        return -1;
-    }
-    rsetcap(queue, total);
-
-    while (!rempty(queue))
-    {
-        BFSNode node = rdeq(queue);
-        int parent_index = xy_to_index(node.pos.x, node.pos.y, width);
-        for (dir_idx = 0; dir_idx < 4; dir_idx++)
-        {
-            int nx = node.pos.x + reading_dirs[dir_idx].x;
-            int ny = node.pos.y + reading_dirs[dir_idx].y;
-            int nindex;
-            BFSNode next;
-            int step_dir;
-            if (!in_bounds(nx, ny, width, height))
-            {
-                continue;
-            }
-            nindex = xy_to_index(nx, ny, width);
-            if (tiles[nindex] != '.')
-            {
-                continue;
-            }
-            if (occupancy[nindex] != -1)
-            {
-                continue;
-            }
-            if (dist[nindex] != -1)
-            {
-                continue;
-            }
-            next.pos.x = nx;
-            next.pos.y = ny;
-            next.dist = node.dist + 1;
-            dist[nindex] = next.dist;
-            step_dir = (node.dist == 0) ? dir_idx : first_dir[parent_index];
-            first_dir[nindex] = step_dir;
-            renq(queue, next);
-        }
-    }
-
-    {
-        size_t u;
-        for (u = 0; u < arrlen(units); u++)
-        {
-            if (!units[u].alive || units[u].kind != enemy_kind)
-            {
-                continue;
-            }
-            for (dir_idx = 0; dir_idx < 4; dir_idx++)
-            {
-                int nx = units[u].pos.x + reading_dirs[dir_idx].x;
-                int ny = units[u].pos.y + reading_dirs[dir_idx].y;
-                int nindex;
-                Vec2 candidate;
-                if (!in_bounds(nx, ny, width, height))
-                {
-                    continue;
-                }
-                nindex = xy_to_index(nx, ny, width);
-                if (tiles[nindex] != '.')
-                {
-                    continue;
-                }
-                if (occupancy[nindex] != -1)
-                {
-                    continue;
-                }
-                if (dist[nindex] == -1)
-                {
-                    continue;
-                }
-                candidate.x = nx;
-                candidate.y = ny;
-                if (best_dist == -1 || dist[nindex] < best_dist ||
-                    (dist[nindex] == best_dist &&
-                     (candidate.y < best_pos.y || (candidate.y == best_pos.y && candidate.x < best_pos.x))) ||
-                    (dist[nindex] == best_dist && candidate.y == best_pos.y && candidate.x == best_pos.x &&
-                     first_dir[nindex] < best_dir))
-                {
-                    best_dist = dist[nindex];
-                    best_pos = candidate;
-                    best_dir = first_dir[nindex];
-                }
-            }
-        }
-    }
-
-    if (best_dist == -1 || best_dir == -1)
-    {
-        if (debug_moves_enabled())
-        {
-            int start_index = xy_to_index(start.x, start.y, width);
-            int unit_idx = occupancy[start_index];
-            char kind = '?';
-            if (unit_idx >= 0)
-            {
-                kind = units[unit_idx].kind;
-            }
-            fprintf(stderr, "No reachable targets for %c at (%d,%d)\n", kind, start.x, start.y);
-        }
-        arena_scratch_destroy(arena, scratch);
-        return -1;
-    }
-
-    if (dest)
-    {
-        *dest = best_pos;
-    }
-
-    arena_scratch_destroy(arena, scratch);
-    return best_dir;
-}
-
-static SimulationResult run_simulation(const ParsedInput *input, int elf_attack, int stop_on_elf_death,
-                                       FILE *trace_file, Arena *arena)
-{
-    SimulationResult result;
-    Arena scratch;
-    char *tiles = NULL;
-    int *occupancy = NULL;
-    Unit *units = NULL;
-    int *order = NULL;
-    size_t i;
-    int total_tiles = input->width * input->height;
-    int rounds = 0;
-    int combat_over = 0;
-    int elves_alive = 0;
-    int goblins_alive = 0;
-
-    memset(&result, 0, sizeof(result));
-
-    scratch = arena_scratch_create(arena, mega_byte * 16);
-
-    tiles = (char *)arena_malloc(&scratch, (long)total_tiles, 1);
-    occupancy = (int *)arena_malloc(&scratch, (long)total_tiles * (long)sizeof(int), (long)sizeof(int));
-    if (!tiles || !occupancy)
-    {
-        fprintf(stderr, "Allocation failure\n");
-        arena_scratch_destroy(arena, scratch);
+        result.completed_rounds = -1;
         return result;
     }
-    memcpy(tiles, input->base_tiles, (size_t)total_tiles);
-    for (i = 0; i < (size_t)total_tiles; i++)
+    print_battle(trace, &battle, 0);
+
+    while (battle.living_elves > 0 && battle.living_goblins > 0)
     {
-        occupancy[i] = -1;
-    }
+        int square, turn;
+        int turn_count = 0;
+        int round_completed = 1;
+        int any_action = 0;
+        /* Snapshot living units by scanning the cave in reading order.
+         * Moving during the round must not change whose turn comes next. */
+        for (square = 0; square < cave->width * cave->height; square++)
+            if (battle.unit_at_square[square] != -1)
+                battle.turn_order[turn_count++] = battle.unit_at_square[square];
 
-    arrinit(units, &scratch);
-    arrinit(order, &scratch);
-    for (i = 0; i < arrlen(input->templates); i++)
-    {
-        UnitTemplate t = input->templates[i];
-        Unit unit;
-        unit.pos = t.pos;
-        unit.hp = HIT_POINTS;
-        unit.attack = (t.kind == 'E') ? elf_attack : ATTACK_POWER;
-        unit.kind = t.kind;
-        unit.alive = 1;
-        unit.id = (int)i;
-        arrpush(units, unit);
-        occupancy[xy_to_index(t.pos.x, t.pos.y, input->width)] = (int)i;
-        if (t.kind == 'E')
+        for (turn = 0; turn < turn_count; turn++)
         {
-            elves_alive++;
-        }
-        else
-        {
-            goblins_alive++;
-        }
-    }
-
-    dump_trace(trace_file, "Initially:", 0, tiles, occupancy, units, input->width, input->height);
-
-    while (!combat_over)
-    {
-        size_t turn;
-
-        if (elves_alive == 0 || goblins_alive == 0)
-        {
-            combat_over = 1;
-            break;
-        }
-
-        if (order)
-        {
-            arrclear(order);
-        }
-        for (i = 0; i < arrlen(units); i++)
-        {
-            if (units[i].alive)
+            int current_unit = battle.turn_order[turn];
+            if (battle.units[current_unit].hit_points <= 0)
+                continue; /* It died before its turn. */
+            if (battle.living_elves == 0 || battle.living_goblins == 0)
             {
-                arrpush(order, (int)i);
-            }
-        }
-
-        g_sort_units = units;
-        qsort(order, arrlen(order), sizeof(int), order_compar);
-
-        for (turn = 0; turn < arrlen(order); turn++)
-        {
-            int idx_unit = order[turn];
-            Unit *unit = units + idx_unit;
-            char enemy_kind;
-            int target_idx;
-
-            if (!unit->alive)
-            {
-                continue;
-            }
-
-            enemy_kind = (unit->kind == 'E') ? 'G' : 'E';
-            if ((enemy_kind == 'G' && goblins_alive == 0) || (enemy_kind == 'E' && elves_alive == 0))
-            {
-                combat_over = 1;
+                round_completed = 0;
                 break;
             }
-
-            target_idx = select_attack_target(occupancy, units, input->width, input->height, unit->pos, enemy_kind);
-            if (target_idx == -1)
+            if (take_turn(&battle, current_unit))
+                any_action = 1;
+            if (stop_on_elf_death && battle.elf_died)
             {
-                int dir = bfs_next_step(tiles, input->width, input->height, occupancy, units, unit->pos, enemy_kind,
-                                        NULL, arena);
-                if (dir >= 0)
-                {
-                    int from_index = xy_to_index(unit->pos.x, unit->pos.y, input->width);
-                    Vec2 step;
-                    step.x = unit->pos.x + reading_dirs[dir].x;
-                    step.y = unit->pos.y + reading_dirs[dir].y;
-                    occupancy[from_index] = -1;
-                    unit->pos = step;
-                    occupancy[xy_to_index(step.x, step.y, input->width)] = idx_unit;
-                    target_idx =
-                        select_attack_target(occupancy, units, input->width, input->height, unit->pos, enemy_kind);
-                }
-            }
-
-            if (target_idx >= 0)
-            {
-                Unit *target = units + target_idx;
-                target->hp -= unit->attack;
-                if (target->hp <= 0)
-                {
-                    int target_index = xy_to_index(target->pos.x, target->pos.y, input->width);
-                    target->alive = 0;
-                    occupancy[target_index] = -1;
-                    if (target->kind == 'E')
-                    {
-                        elves_alive--;
-                    }
-                    else
-                    {
-                        goblins_alive--;
-                    }
-                    if (stop_on_elf_death && target->kind == 'E')
-                    {
-                        result.elf_died = 1;
-                        arena_scratch_destroy(arena, scratch);
-                        return result;
-                    }
-                }
-            }
-        }
-
-        if (combat_over)
-        {
-            break;
-        }
-
-        rounds++;
-        dump_trace(trace_file, NULL, rounds, tiles, occupancy, units, input->width, input->height);
-        if (trace_file)
-        {
-            int limit = trace_round_limit();
-            if (limit >= 0 && rounds >= limit)
-            {
+                round_completed = 0;
                 break;
             }
         }
-    }
-
-    result.completed_rounds = rounds;
-    result.elves_alive = elves_alive;
-    result.goblins_alive = goblins_alive;
-
-    {
-        int sum = 0;
-        for (i = 0; i < arrlen(units); i++)
+        if (!round_completed)
+            break;
+        result.completed_rounds++;
+        if (trace_limit < 0 || result.completed_rounds <= trace_limit)
+            print_battle(trace, &battle, result.completed_rounds);
+        if (!any_action)
         {
-            if (units[i].alive)
-            {
-                sum += units[i].hp;
-            }
-        }
-        result.total_hp = sum;
-    }
-
-    if (trace_file)
-    {
-        fprintf(trace_file, "Outcome: %d rounds * %d hp = %d\n\n", result.completed_rounds, result.total_hp,
-                result.completed_rounds * result.total_hp);
-        fflush(trace_file);
-    }
-
-    arena_scratch_destroy(arena, scratch);
-    return result;
-}
-
-static int solve_part1(FILE *file)
-{
-    Arena arena = arena_create(mega_byte * 32);
-    ParsedInput input;
-    SimulationResult sim;
-    FILE *trace_file = NULL;
-    int result = -1;
-
-    memset(&input, 0, sizeof(input));
-
-    if (!parse_input(file, &input, &arena))
-    {
-        arena_destroy(&arena);
-        return -1;
-    }
-
-    if (tracing_enabled())
-    {
-        trace_file = fopen("day15_trace.txt", "w");
-        if (!trace_file)
-        {
-            fprintf(stderr, "Warning: could not open trace file\n");
-        }
-    }
-
-    sim = run_simulation(&input, ATTACK_POWER, 0, trace_file, &arena);
-    if (trace_file)
-    {
-        fclose(trace_file);
-    }
-
-    if (sim.total_hp >= 0)
-    {
-        result = sim.completed_rounds * sim.total_hp;
-    }
-
-    arena_destroy(&arena);
-    return result;
-}
-
-static int solve_part2(FILE *file)
-{
-    Arena arena = arena_create(mega_byte * 64);
-    ParsedInput input;
-    int attack;
-    int result = -1;
-
-    memset(&input, 0, sizeof(input));
-
-    if (!parse_input(file, &input, &arena))
-    {
-        arena_destroy(&arena);
-        return -1;
-    }
-
-    for (attack = ATTACK_POWER + 1; attack < 200; attack++)
-    {
-        SimulationResult sim = run_simulation(&input, attack, 1, NULL, &arena);
-        if (!sim.elf_died)
-        {
-            result = sim.completed_rounds * sim.total_hp;
+            result.completed_rounds = -1; /* Disconnected factions cannot finish combat. */
             break;
         }
     }
-
-    arena_destroy(&arena);
+    for (unit_index = 0; unit_index < arrlen(battle.units); unit_index++)
+        if (battle.units[unit_index].hit_points > 0)
+            result.remaining_hit_points += battle.units[unit_index].hit_points;
+    result.elf_died = battle.elf_died;
+    result.elves_won = battle.living_elves > 0 && battle.living_goblins == 0;
+    if (trace)
+        fprintf(trace, "Outcome: %d rounds * %d hp = %d\n\n", result.completed_rounds,
+                result.remaining_hit_points, result.completed_rounds * result.remaining_hit_points);
+    free_battle(&battle);
     return result;
 }
 
-static void print_solution(int part1_result, int part2_result, double time_ms)
+static int solve_part1(const Cave *cave, FILE *trace)
 {
-    printf("=== day_15 Results ===\n");
-    printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
-    printf("Time: %.3f ms\n", time_ms);
-    printf("===================\n");
+    CombatResult combat = run_combat(cave, NORMAL_ATTACK_POWER, 0, trace);
+    if (combat.completed_rounds < 0)
+        return -1;
+    return combat.completed_rounds * combat.remaining_hit_points;
+}
+
+static int solve_part2(const Cave *cave)
+{
+    int elf_attack_power;
+    /* Try each power in order. An Elf death lets us abandon that attempt.
+     * At 200, every Goblin dies in one hit; higher powers behave the same. */
+    for (elf_attack_power = NORMAL_ATTACK_POWER + 1; elf_attack_power <= STARTING_HIT_POINTS; elf_attack_power++)
+    {
+        CombatResult combat = run_combat(cave, elf_attack_power, 1, NULL);
+        if (combat.completed_rounds < 0)
+            return -1;
+        if (combat.elves_won && !combat.elf_died)
+            return combat.completed_rounds * combat.remaining_hit_points;
+    }
+    return -1;
 }
 
 int main(int argc, char **argv)
 {
-    const char *filename;
-    FILE *file;
+    const char *filename = argc > 1 ? argv[1] : "input.txt";
+    const char *trace_enabled = getenv("DAY15_TRACE");
+    FILE *file = fopen(filename, "r");
+    FILE *trace = NULL;
+    Cave cave;
     struct timeval start, end;
     double time_spent;
     int part1_result, part2_result;
-
-    if (argc > 1)
-    {
-        filename = argv[1];
-    }
-    else
-    {
-        filename = "/Users/alfonso.alvarez/github/ponchoalv/aocc/src/2018/day15/example.txt";
-    }
-
-    file = fopen(filename, "r");
     if (!file)
     {
-        printf("Error: Could not open file '%s'\n", filename);
+        fprintf(stderr, "Error: Could not open file '%s'\n", filename);
         return 1;
     }
-
     gettimeofday(&start, NULL);
-    part1_result = solve_part1(file);
-    rewind(file);
-    part2_result = solve_part2(file);
-    gettimeofday(&end, NULL);
-
-    fclose(file);
-
-    time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
-    time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
-
-    if (part1_result >= 0 && part2_result >= 0)
+    if (!read_cave(file, &cave))
     {
-        print_solution(part1_result, part2_result, time_spent);
-    }
-    else
-    {
-        printf("Error: Failed to solve problem\n");
+        fclose(file);
         return 1;
     }
-
+    fclose(file);
+    if (trace_enabled && trace_enabled[0])
+    {
+        trace = fopen("day15_trace.txt", "w");
+        if (!trace)
+            fprintf(stderr, "Warning: could not open trace file\n");
+    }
+    part1_result = solve_part1(&cave, trace);
+    if (trace)
+        fclose(trace);
+    part2_result = solve_part2(&cave);
+    free_cave(&cave);
+    gettimeofday(&end, NULL);
+    if (part1_result < 0 || part2_result < 0)
+    {
+        fprintf(stderr, "Error: Combat could not finish\n");
+        return 1;
+    }
+    time_spent = (end.tv_sec - start.tv_sec) * 1000.0 + (end.tv_usec - start.tv_usec) / 1000.0;
+    printf("=== day_15 Results ===\n");
+    printf("Part 1: %d\nPart 2: %d\nTime: %.3f ms\n", part1_result, part2_result, time_spent);
+    printf("===================\n");
     return 0;
 }
