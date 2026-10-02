@@ -24,11 +24,12 @@ typedef struct Vec2
 } Vec2;
 
 /* Problem-specific data structures */
-typedef struct
+typedef struct Grid
 {
-    Vec2 key;
-    char value;
-} Map;
+    char *tiles;
+    size_t width;
+    size_t height;
+} Grid;
 
 typedef struct Kart
 {
@@ -36,20 +37,6 @@ typedef struct Kart
     int dir; // 0 1 2 3 -> up right down left
     int t;   // (turn) 0 -> counter-clockwise, 1-> continue, 2->clockwise
 } Kart;
-
-/* typedef struct Kq */
-/* { */
-/*     Kart k1; */
-/*     Kart k2; */
-/*     int distance; */
-/*     int lt1; // 0 -> counter-clockwise, 1-> continue, 2->clockwise */
-/*     int lt2; // 0 -> counter-clockwise, 1-> continue, 2->clockwise */
-/* } Kq; */
-
-typedef struct Visited
-{
-    Vec2 key;
-} Visited;
 
 static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
@@ -123,297 +110,156 @@ static int new_direction(int current_dir, char tile)
     return current_dir;
 }
 
-static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
+/* Measure the rectangle, then fill it without trimming meaningful spaces. */
+static Grid read_grid(FILE *file, Kart **karts, Arena *arena)
 {
-    Visited *coords = NULL;
-    size_t i = 0;
-    size_t k = 0;
+    Grid grid = {0};
+    char *line = NULL;
+    size_t linecap = 0;
+    size_t length, x, y = 0;
+    static const char cart_dirs[] = "^>v<";
 
-    bhinit(coords, arena);
-    for (i = 0; i < arrlen(karts); i++)
+    while (getline(&line, &linecap, file) > 0)
     {
-        /* printf("(%d,%d) -> d: %d, t:%d\n", karts[i].pos.x, karts[i].pos.y, karts[i].dir, karts[i].t); */
-        bhputs(coords, karts[i].pos);
+        length = strcspn(line, "\r\n");
+        if (length > grid.width)
+            grid.width = length;
+        grid.height++;
     }
-    printf("starting proccesing carts movements:\n");
-    while (1)
+    rewind(file);
+    if (grid.width == 0 || grid.height == 0)
     {
-        // sort them from top -> bottom, left -> right
-        qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar);
+        free(line);
+        return grid;
+    }
 
+    grid.tiles = arena_calloc(arena, grid.height, grid.width, 1);
+    arrinit(*karts, arena);
+    while (getline(&line, &linecap, file) > 0)
+    {
+        length = strcspn(line, "\r\n");
+        for (x = 0; x < length; x++)
+        {
+            const char *direction = strchr(cart_dirs, line[x]);
+            grid.tiles[y * grid.width + x] = line[x];
+            if (direction != NULL)
+            {
+                Kart kart = {0};
+                kart.pos.x = (int)x;
+                kart.pos.y = (int)y;
+                kart.dir = (int)(direction - cart_dirs);
+                arrpush(*karts, kart);
+                grid.tiles[y * grid.width + x] = (kart.dir & 1) ? '-' : '|';
+            }
+        }
+        y++;
+    }
+    free(line);
+    return grid;
+}
+
+static int move_cart(const Grid *grid, Kart *kart)
+{
+    Vec2 dir = dirs[kart->dir];
+    char tile;
+
+    kart->pos.x += dir.x;
+    kart->pos.y += dir.y;
+    if ((size_t)kart->pos.x >= grid->width || (size_t)kart->pos.y >= grid->height)
+        return 0;
+
+    tile = grid->tiles[(size_t)kart->pos.y * grid->width + (size_t)kart->pos.x];
+    if (tile == '\0' || tile == ' ')
+        return 0;
+    kart->dir = new_direction(kart->dir, tile);
+    if (tile == '+')
+        kart->dir = turn(kart->dir, &kart->t);
+    return 1;
+}
+
+/* ponytail: linear scan; an occupancy array if cart counts become large. */
+static int colliding_cart(Kart *karts, size_t current)
+{
+    size_t j;
+    for (j = 0; j < arrlen(karts); j++)
+    {
+        if (j != current && karts[j].pos.x == karts[current].pos.x &&
+            karts[j].pos.y == karts[current].pos.y)
+            return (int)j;
+    }
+    return -1;
+}
+
+static Vec2 find_cross(const Grid *grid, Kart *karts)
+{
+    Vec2 none = {-1, -1};
+    size_t i;
+
+    while (arrlen(karts) > 1)
+    {
+        qsort(karts, arrlen(karts), sizeof(Kart), compar);
         for (i = 0; i < arrlen(karts); i++)
         {
-            Vec2 dir = dirs[karts[i].dir];
-            char tile = '\0';
-            Vec2 oldpos = {0};
-            oldpos = karts[i].pos;
-
-            // move
-            karts[i].pos.x += dir.x;
-            karts[i].pos.y += dir.y;
-
-            // get new tile
-            tile = bhget(grid, karts[i].pos);
-
-            /* change direction if / or \ */
-            karts[i].dir = new_direction(karts[i].dir, tile);
-
-            /* check if it is an intersection and change direction */
-            if (tile == '+')
-            {
-                karts[i].dir = turn(karts[i].dir, &karts[i].t);
-            }
-
-            if (bhgeti(coords, karts[i].pos) == -1)
-            {
-                bhdel(coords, oldpos);
-                bhputs(coords, karts[i].pos);
-            }
-            else
-            {
-                /* printf("tick number is %zu and pos (%d,%d)\n", k, karts[i].pos.x, karts[i].pos.y); */
+            if (!move_cart(grid, &karts[i]))
+                return none;
+            if (colliding_cart(karts, i) >= 0)
                 return karts[i].pos;
-            }
         }
-        k++;
     }
+    return none;
 }
 
-static Vec2 find_last_standing(Map *grid, Kart *karts, Arena *arena)
+static Vec2 find_last_standing(const Grid *grid, Kart *karts)
 {
-    Visited *coords = NULL;
-    size_t i = 0;
-    size_t k = 0;
-    size_t j = 0;
-    Visited *removepos = NULL;
-    bhinit(removepos, arena);
+    Vec2 none = {-1, -1};
+    size_t i;
 
-    bhinit(coords, arena);
-    for (i = 0; i < arrlen(karts); i++)
+    while (arrlen(karts) > 1)
     {
-        bhputs(coords, karts[i].pos);
-    }
-    printf("starting proccesing carts movements:\n");
-    while (1)
-    {
-        mclear(removepos);
-        qsort((void *)karts, arrlen(karts), sizeof(Kart), &compar);
-
+        qsort(karts, arrlen(karts), sizeof(Kart), compar);
         for (i = 0; i < arrlen(karts); i++)
         {
-            Vec2 dir = dirs[karts[i].dir];
-            char tile = '\0';
-
-            bhdel(coords, karts[i].pos);
-
-            // move
-            karts[i].pos.x += dir.x;
-            karts[i].pos.y += dir.y;
-
-            // get new tile
-            tile = bhget(grid, karts[i].pos);
-
-            /* change direction if / or \ */
-            karts[i].dir = new_direction(karts[i].dir, tile);
-
-            /* check if it is an intersection and change direction */
-            if (tile == '+')
+            int other;
+            if (!move_cart(grid, &karts[i]))
+                return none;
+            other = colliding_cart(karts, i);
+            if (other >= 0)
             {
-                karts[i].dir = turn(karts[i].dir, &karts[i].t);
-            }
-
-            if (bhgeti(coords, karts[i].pos) == -1)
-            {
-                bhputs(coords, karts[i].pos);
-            }
-            else
-            {
-                /* printf("(%d,%d) collide at tick %zu\n", karts[i].pos.x, karts[i].pos.y, k); */
-                /* bhdel(coords, karts[i].pos); */
-                Vec2 trp = karts[i].pos;
-                size_t next = i + 1;
-                /* printf("%zu: removing (%d,%d) len %zu\n", k, trp.x, trp.y, arrlen(karts)); */
-
-                /* for (j = 0; j < arrlen(karts); j++) */
-                /* { */
-                /*     printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y); */
-                /* } */
-                /* bhputs(removepos, karts[i].pos); */
-                bhdel(coords, trp);
-                for (j = 0; j < arrlen(karts); j++)
-                {
-                    if (karts[j].pos.x == trp.x && karts[j].pos.y == trp.y)
-                    {
-                        // we know is sorted, so we can delete twice in place
-                        /* arrdeli(karts, j); */
-                        /* Keep the next unprocessed cart as deletions shift the array. */
-                        if (j < next)
-                            next--;
-                        arrdeli(karts, j);
-                        // go one back (we might have the )
-                        j--;
-                    }
-                }
-                // go one back (in this index now we have something new)
-                i = next - 1;
-                /* printf("%zu: finished len %zu\n", k, arrlen(karts)); */
-                /* for (j = 0; j < arrlen(karts); j++) */
-                /* { */
-                /*     printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y); */
-                /* } */
+                /* Delete the higher index first to preserve this tick's order. */
+                size_t low = i < (size_t)other ? i : (size_t)other;
+                size_t high = i > (size_t)other ? i : (size_t)other;
+                arrdeli(karts, high);
+                arrdeli(karts, low);
+                /* Resume at the next cart that has not moved this tick. */
+                if ((size_t)other < i)
+                    i--;
+                i--;
             }
         }
-
-        /* for (j = 0; j < arrlen(removepos); j++) */
-        /* { */
-        /*     printf("removing (%d,%d) len %zu, to remove len %zu at tick %zu\n", removepos[j].key.x,
-         * removepos[j].key.y, */
-        /*            arrlen(karts), arrlen(removepos), k); */
-        /*     bhdel(coords, removepos[j]); */
-        /*     /\* printf("bhdel finished\n"); *\/ */
-
-        /*     for (i = 0; i < arrlen(karts); i++) */
-        /*     { */
-        /*         if (karts[i].pos.x == removepos[j].key.x && karts[i].pos.y == removepos[j].key.y) */
-        /*         { */
-        /*             arrdelui(karts, i); */
-        /*             if (i > 0) */
-        /*                 i--; */
-        /*         } */
-        /*     } */
-        /*     printf("removed (%d,%d) len %zu at tick %zu\n", removepos[j].key.x, removepos[j].key.y, arrlen(karts),
-         * k); */
-        /* } */
-
-        if (arrlen(karts) <= 1)
-        {
-            Vec2 last = {-1, -1};
-            printf("cycle is %zu\n", k);
-            if (arrlen(karts) == 1)
-                last = karts[0].pos;
-            return last;
-        }
-        k++;
     }
+    return arrlen(karts) == 1 ? karts[0].pos : none;
 }
-
-/* Function prototypes */
-static Vec2 solve_part1(FILE *file);
-static Vec2 solve_part2(FILE *file);
-static void print_solution(Vec2 part1_result, Vec2 part2_result, double time_ms);
 
 /* Part 1 implementation */
 static Vec2 solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
-    char *line = NULL;
-    char *buff = NULL;
-    size_t linecap = 0;
-    ssize_t linelen;
-    Map *grid = NULL;
+    Arena arena = arena_create(mega_byte * 2);
     Kart *karts = NULL;
-    int x = 0, y = 0;
-    Vec2 p = {0};
-    static int kart_to_dir[255] = {0};
-    /* size_t i = 0; */
-
-    kart_to_dir['^'] = 0;
-    kart_to_dir['>'] = 1;
-    kart_to_dir['v'] = 2;
-    kart_to_dir['<'] = 3;
-
-    bhinit(grid, &arena);
-    arrinit(karts, &arena);
-
-    while ((linelen = getline(&line, &linecap, file)) > 0)
-    {
-        buff = line;
-        while (*buff != '\n')
-        {
-            p.x = x++;
-            p.y = y;
-            if (!isspace(*buff))
-            {
-                bhput(grid, p, *buff);
-            }
-
-            if (*buff == 'v' || *buff == '^' || *buff == '>' || *buff == '<')
-            {
-                Kart kart = {0};
-                kart.pos = p;
-                kart.dir = kart_to_dir[(int)*buff];
-                kart.t = 0;
-                arrpush(karts, kart);
-            }
-            buff++;
-        }
-        x = 0;
-        y++;
-    }
-
-    printf("carts found: %zu\n", arrlen(karts));
-
-    p = find_cross(grid, karts, &arena);
-    printf("solution part 1: %d,%d\n", p.x, p.y);
+    Grid grid = read_grid(file, &karts, &arena);
+    Vec2 result = find_cross(&grid, karts);
     arena_destroy(&arena);
-    return p;
+    return result;
 }
 
 /* Part 2 implementation */
 static Vec2 solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
-    char *line = NULL;
-    char *buff = NULL;
-    size_t linecap = 0;
-    ssize_t linelen;
-    Map *grid = NULL;
+    Arena arena = arena_create(mega_byte * 8);
     Kart *karts = NULL;
-    int x = 0, y = 0;
-    Vec2 p = {0};
-    static int kart_to_dir[255] = {0};
-    /* size_t i = 0; */
-
-    kart_to_dir['^'] = 0;
-    kart_to_dir['>'] = 1;
-    kart_to_dir['v'] = 2;
-    kart_to_dir['<'] = 3;
-
-    bhinit(grid, &arena);
-    arrinit(karts, &arena);
-
-    while ((linelen = getline(&line, &linecap, file)) > 0)
-    {
-        buff = line;
-        while (*buff != '\n')
-        {
-            p.x = x++;
-            p.y = y;
-            if (!isspace(*buff))
-            {
-                bhput(grid, p, *buff);
-            }
-
-            if (*buff == 'v' || *buff == '^' || *buff == '>' || *buff == '<')
-            {
-                Kart kart = {0};
-                kart.pos = p;
-                kart.dir = kart_to_dir[(int)*buff];
-                kart.t = 0;
-                arrpush(karts, kart);
-            }
-            buff++;
-        }
-        x = 0;
-        y++;
-    }
-
-    printf("carts found: %zu\n", arrlen(karts));
-
-    p = find_last_standing(grid, karts, &arena);
-    printf("solution part 2: %d,%d\n", p.x, p.y);
+    Grid grid = read_grid(file, &karts, &arena);
+    Vec2 result = find_last_standing(&grid, karts);
     arena_destroy(&arena);
-    return p;
+    return result;
 }
 
 /* Print formatted solution */
