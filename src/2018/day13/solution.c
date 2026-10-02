@@ -9,13 +9,13 @@
 #include <sys/time.h>
 
 #define ARENA_IMPLEMENTATION
-#include "../../../libs/arena.h"
+#include "arena.h"
 
 #define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
 #define PCH_FREE(A, P) ((void)0)
 
 #define PCH_DS_IMPLEMENTATION
-#include "../../../libs/pch_ds.h"
+#include "pch_ds.h"
 
 typedef struct Vec2
 {
@@ -171,7 +171,7 @@ static Vec2 find_cross(Map *grid, Kart *karts, Arena *arena)
             }
             else
             {
-                printf("tick number is %zu and pos (%d,%d)\n", k, karts[i].pos.x, karts[i].pos.y);
+                /* printf("tick number is %zu and pos (%d,%d)\n", k, karts[i].pos.x, karts[i].pos.y); */
                 return karts[i].pos;
             }
         }
@@ -231,12 +231,13 @@ static Vec2 find_last_standing(Map *grid, Kart *karts, Arena *arena)
                 /* printf("(%d,%d) collide at tick %zu\n", karts[i].pos.x, karts[i].pos.y, k); */
                 /* bhdel(coords, karts[i].pos); */
                 Vec2 trp = karts[i].pos;
-                printf("%zu: removing (%d,%d) len %zu\n", k, trp.x, trp.y, arrlen(karts));
+                size_t next = i + 1;
+                /* printf("%zu: removing (%d,%d) len %zu\n", k, trp.x, trp.y, arrlen(karts)); */
 
-                for (j = 0; j < arrlen(karts); j++)
-                {
-                    printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y);
-                }
+                /* for (j = 0; j < arrlen(karts); j++) */
+                /* { */
+                /*     printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y); */
+                /* } */
                 /* bhputs(removepos, karts[i].pos); */
                 bhdel(coords, trp);
                 for (j = 0; j < arrlen(karts); j++)
@@ -245,18 +246,21 @@ static Vec2 find_last_standing(Map *grid, Kart *karts, Arena *arena)
                     {
                         // we know is sorted, so we can delete twice in place
                         /* arrdeli(karts, j); */
+                        /* Keep the next unprocessed cart as deletions shift the array. */
+                        if (j < next)
+                            next--;
                         arrdeli(karts, j);
                         // go one back (we might have the )
                         j--;
                     }
                 }
                 // go one back (in this index now we have something new)
-                i--;
-                printf("%zu: finished len %zu\n", k, arrlen(karts));
-                for (j = 0; j < arrlen(karts); j++)
-                {
-                    printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y);
-                }
+                i = next - 1;
+                /* printf("%zu: finished len %zu\n", k, arrlen(karts)); */
+                /* for (j = 0; j < arrlen(karts); j++) */
+                /* { */
+                /*     printf("(%d,%d)\n", karts[j].pos.x, karts[j].pos.y); */
+                /* } */
             }
         }
 
@@ -281,25 +285,27 @@ static Vec2 find_last_standing(Map *grid, Kart *karts, Arena *arena)
          * k); */
         /* } */
 
-        if (arrlen(karts) == 1)
+        if (arrlen(karts) <= 1)
         {
+            Vec2 last = {-1, -1};
             printf("cycle is %zu\n", k);
-            return karts[0].pos;
+            if (arrlen(karts) == 1)
+                last = karts[0].pos;
+            return last;
         }
         k++;
     }
 }
 
 /* Function prototypes */
-static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+static Vec2 solve_part1(FILE *file);
+static Vec2 solve_part2(FILE *file);
+static void print_solution(Vec2 part1_result, Vec2 part2_result, double time_ms);
 
 /* Part 1 implementation */
-static int solve_part1(FILE *file)
+static Vec2 solve_part1(FILE *file)
 {
     Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
-    int result = 0;
     char *line = NULL;
     char *buff = NULL;
     size_t linecap = 0;
@@ -350,14 +356,13 @@ static int solve_part1(FILE *file)
     p = find_cross(grid, karts, &arena);
     printf("solution part 1: %d,%d\n", p.x, p.y);
     arena_destroy(&arena);
-    return result;
+    return p;
 }
 
 /* Part 2 implementation */
-static int solve_part2(FILE *file)
+static Vec2 solve_part2(FILE *file)
 {
     Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
-    int result = 0;
     char *line = NULL;
     char *buff = NULL;
     size_t linecap = 0;
@@ -408,15 +413,15 @@ static int solve_part2(FILE *file)
     p = find_last_standing(grid, karts, &arena);
     printf("solution part 2: %d,%d\n", p.x, p.y);
     arena_destroy(&arena);
-    return result;
+    return p;
 }
 
 /* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms)
+static void print_solution(Vec2 part1_result, Vec2 part2_result, double time_ms)
 {
     printf("=== day_13 Results ===\n");
-    printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
+    printf("Part 1: %d,%d\n", part1_result.x, part1_result.y);
+    printf("Part 2: %d,%d\n", part2_result.x, part2_result.y);
     printf("Time: %.3f ms\n", time_ms);
     printf("===================\n");
 }
@@ -428,7 +433,7 @@ int main(int argc, char **argv)
     FILE *file;
     struct timeval start, end;
     double time_spent;
-    int part1_result, part2_result;
+    Vec2 part1_result, part2_result;
 
     /* Determine input filename */
     if (argc > 1)
@@ -467,7 +472,7 @@ int main(int argc, char **argv)
     time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
 
     /* Print results */
-    if (part1_result >= 0 && part2_result >= 0)
+    if (part1_result.x >= 0 && part2_result.x >= 0)
     {
         print_solution(part1_result, part2_result, time_spent);
     }
