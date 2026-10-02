@@ -203,6 +203,54 @@ int count_instructions(void (*instructions[TOTAL_INSTRUCTIONS])(int *, int, int,
     return total;
 }
 
+void parse_puzzle_input(FILE *file, Eval **evals, Instruction **program)
+{
+    Eval eval = {0};
+    char line[256];
+    int processing_program = 0;
+
+    while (fgets(line, sizeof(line), file))
+    {
+        // Process each line
+        // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
+        State before_reg = {0};
+        State after_reg = {0};
+        Instruction instruction = {0};
+
+        if (sscanf(line, "Before: [%d, %d, %d, %d]\n", &before_reg[0], &before_reg[1], &before_reg[2],
+                   &before_reg[3]) == 4)
+        {
+            processing_program = 0;
+            memcpy(eval.before, before_reg, sizeof(int[4]));
+            /* printf("the values scanned are: %d, %d, %d, %d\n", before_reg[0], before_reg[1], before_reg[2], */
+            /*        before_reg[3]); */
+        }
+        else if (sscanf(line, "%d %d %d %d\n", &instruction.opcode, &instruction.a, &instruction.b, &instruction.c) ==
+                 4)
+        {
+            if (processing_program == 1)
+            {
+                arrpush(*program, instruction);
+            } else
+            {
+                eval.instruction = instruction;
+            }
+            /* printf("the instruction is: %d, %d, %d, %d\n", instruction.opcode, instruction.a, instruction.b, */
+            /*        instruction.c); */
+        }
+        else if (sscanf(line, "After:  [%d, %d, %d, %d]\n", &after_reg[0], &after_reg[1], &after_reg[2],
+                        &after_reg[3]) == 4)
+        {
+            memcpy(eval.after, after_reg, sizeof(int[4]));
+            arrpush(*evals, eval);
+            /* printf("the values scanned after are: %d, %d, %d, %d\n", after_reg[0], after_reg[1], after_reg[2], */
+            /*        after_reg[3]); */
+        } else if (line[0] == '\n')
+        {
+            processing_program = 1;
+        }
+    }
+}
 
 int find_matched_idx(int *matches, int total_instructions)
 {
@@ -230,12 +278,13 @@ static int solve_part1(FILE *file)
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
     int total = 0;
-    char line[256];
     Eval *evals = NULL;
-    Eval eval = {0};
+    Instruction *program = NULL;
     size_t idx = 0;
+    Eval eval = {0};
 
     arrinit(evals, &arena);
+    arrinit(program, &arena);
 
     /* TODO: Implement part 1 solution here
      * Example: reading line by line
@@ -243,37 +292,7 @@ static int solve_part1(FILE *file)
      * int value;
      */
 
-    while (fgets(line, sizeof(line), file))
-    {
-        // Process each line
-        // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
-        State before_reg = {0};
-        State after_reg = {0};
-        Instruction instruction = {0};
-
-        if (sscanf(line, "Before: [%d, %d, %d, %d]\n", &before_reg[0], &before_reg[1], &before_reg[2],
-                   &before_reg[3]) == 4)
-        {
-            memcpy(eval.before, before_reg, sizeof(int[4]));
-            /* printf("the values scanned are: %d, %d, %d, %d\n", before_reg[0], before_reg[1], before_reg[2], */
-            /*        before_reg[3]); */
-        }
-        else if (sscanf(line, "%d %d %d %d\n", &instruction.opcode, &instruction.a, &instruction.b, &instruction.c) ==
-                 4)
-        {
-            eval.instruction = instruction;
-            /* printf("the instruction is: %d, %d, %d, %d\n", instruction.opcode, instruction.a, instruction.b, */
-            /*        instruction.c); */
-        }
-        else if (sscanf(line, "After:  [%d, %d, %d, %d]\n", &after_reg[0], &after_reg[1], &after_reg[2],
-                        &after_reg[3]) == 4)
-        {
-            memcpy(eval.after, after_reg, sizeof(int[4]));
-            arrpush(evals, eval);
-            /* printf("the values scanned after are: %d, %d, %d, %d\n", after_reg[0], after_reg[1], after_reg[2], */
-            /*        after_reg[3]); */
-        }
-    }
+    parse_puzzle_input(file, &evals, &program);
 
     arrforeach(idx, eval, evals)
     {
@@ -302,14 +321,12 @@ static int solve_part2(FILE *file)
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
     /* int total = 0; */
-    char line[256];
     Eval *evals = NULL;
     Instruction *program = NULL;
     Eval eval = {0};
     size_t idx = 0;
     int one_match[TOTAL_INSTRUCTIONS] = {0};
     int translate_opcode[TOTAL_INSTRUCTIONS] = {0};
-    int processing_program = 0;
     int i = 0;
     State program_result = {0};
     Instruction curr_ins = {0};
@@ -332,50 +349,9 @@ static int solve_part2(FILE *file)
      * Example: reading integers directly
      * int value;
      */
+    parse_puzzle_input(file, &evals, &program);
 
-    while (fgets(line, sizeof(line), file))
-    {
-        // Process each line
-        // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
-        State before_reg = {0};
-        State after_reg = {0};
-        Instruction instruction = {0};
-
-        if (sscanf(line, "Before: [%d, %d, %d, %d]\n", &before_reg[0], &before_reg[1], &before_reg[2],
-                   &before_reg[3]) == 4)
-        {
-            processing_program = 0;
-            memcpy(eval.before, before_reg, sizeof(int[4]));
-            /* printf("the values scanned are: %d, %d, %d, %d\n", before_reg[0], before_reg[1], before_reg[2], */
-            /*        before_reg[3]); */
-        }
-        else if (sscanf(line, "%d %d %d %d\n", &instruction.opcode, &instruction.a, &instruction.b, &instruction.c) ==
-                 4)
-        {
-            if (processing_program == 1)
-            {
-                arrpush(program, instruction);
-            } else
-            {
-                eval.instruction = instruction;
-            }
-            /* printf("the instruction is: %d, %d, %d, %d\n", instruction.opcode, instruction.a, instruction.b, */
-            /*        instruction.c); */
-        }
-        else if (sscanf(line, "After:  [%d, %d, %d, %d]\n", &after_reg[0], &after_reg[1], &after_reg[2],
-                        &after_reg[3]) == 4)
-        {
-            memcpy(eval.after, after_reg, sizeof(int[4]));
-            arrpush(evals, eval);
-            /* printf("the values scanned after are: %d, %d, %d, %d\n", after_reg[0], after_reg[1], after_reg[2], */
-            /*        after_reg[3]); */
-        } else if (line[0] == '\n')
-        {
-            processing_program = 1;
-        }
-    }
-
-  start_test_scan:
+  calibration_scan:
     arrforeach(idx, eval, evals)
     {
         /* printf("Before: [%d, %d, %d, %d]\n%d %d %d %d\nAfter:  [%d, %d, %d, %d]\n\n", eval.before[0], eval.before[1],
@@ -403,7 +379,7 @@ static int solve_part2(FILE *file)
             translate_opcode[eval.instruction.opcode] = find_matched_idx(matches, TOTAL_INSTRUCTIONS);
             one_match[translate_opcode[eval.instruction.opcode]] = eval.instruction.opcode;
 
-            goto start_test_scan;
+            goto calibration_scan;
         }
     }
 
