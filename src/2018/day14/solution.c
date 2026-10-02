@@ -3,51 +3,51 @@
  * Keep this file C89 compatible!
  */
 
+#include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
-
-#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
-#define PCH_FREE(A, P) ((void)0)
-
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 
-#define N_RECIPES 306281
-#define TARGETLEN 6
-/* #define TARGETLEN 5 */
-
-static const int target[TARGETLEN] = {3, 0, 6, 2, 8, 1};
-/* static const uint8_t target[TARGETLEN] = {5, 1, 5, 8, 9}; */
-/* static const uint8_t target[TARGETLEN] = {5, 9, 4, 1, 4}; */
-/* static const uint8_t target[TARGETLEN] = {0, 1, 2, 4, 5}; */
-/* static const uint8_t target[TARGETLEN] = {9, 2, 5, 1, 0}; */
-
-/* Problem-specific data structures */
-typedef struct
+/* Keep the original digits for Part 2, including leading zeros. */
+static int read_input(FILE *file, size_t *after, uint8_t **target)
 {
-    /* TODO: Define your data structure here */
-    int placeholder;
-} ProblemData;
+    int c;
+    *after = 0;
+    do
+    {
+        c = fgetc(file);
+    } while (c != EOF && isspace(c));
 
-/* Function prototypes */
-static int solve_part1(void);
-static int solve_part2(void);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+    while (c >= '0' && c <= '9')
+    {
+        unsigned digit = (unsigned)(c - '0');
+        if (*after > ((size_t)-1 - digit) / 10)
+            return 0;
+        *after = *after * 10 + digit;
+        arrpush(*target, (uint8_t)digit);
+        c = fgetc(file);
+    }
+    while (c != EOF && isspace(c))
+        c = fgetc(file);
+    return arrlen(*target) > 0 && c == EOF && !ferror(file) && *after <= (size_t)-1 - 10;
+}
 
-void update_position(size_t *first, size_t *second, uint8_t recipes[])
+static void update_position(size_t *first, size_t *second, uint8_t recipes[])
 {
     size_t fval = (size_t)(recipes[*first]) + 1;
     size_t sval = (size_t)(recipes[*second]) + 1;
 
     *first += fval;
-    *first %= arrlen(recipes);
+    while (*first >= arrlen(recipes))
+        *first -= arrlen(recipes);
     *second += sval;
-    *second %= arrlen(recipes);
+    while (*second >= arrlen(recipes))
+        *second -= arrlen(recipes);
 }
 
 void print_recipes(size_t first, size_t second, uint8_t *recipes)
@@ -96,125 +96,82 @@ void print_recipes(size_t first, size_t second, uint8_t *recipes)
  *   3  7 [1] 0  1  0 (1) 2  4  5  1  5  8  9  1  6  7  7  9
  *   3  7  1  0 [1] 0  1  2 (4) 5  1  5  8  9  1  6  7  7  9  2
  */
-static int solve_part1(void)
+static void solve_part1(size_t after, char result[11])
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
-    int result = 0;
     uint8_t *recipes = NULL;
-    char *score = NULL;
     size_t first = 0, second = 1;
-    size_t partial_val = 0;
-    size_t i = 0, j = 0;
-
-    arrinit(recipes, &arena);
-    arrinit(score, &arena);
+    unsigned sum;
+    size_t j;
 
     arrpush(recipes, 3);
     arrpush(recipes, 7);
-
-    for (i = 0; i < N_RECIPES + 9; i++)
+    while (arrlen(recipes) < after + 10)
     {
-        partial_val = recipes[first] + recipes[second];
-        if (partial_val < 10)
+        sum = recipes[first] + recipes[second];
+        if (sum >= 10)
         {
-            arrpush(recipes, partial_val);
+            arrpush(recipes, 1);
+            sum -= 10;
         }
-        else
-        {
-            arrpush(recipes, (uint8_t)(partial_val / 10));
-            arrpush(recipes, (uint8_t)(partial_val % 10));
-            i++;
-        }
+        arrpush(recipes, (uint8_t)sum);
         update_position(&first, &second, recipes);
     }
-
     for (j = 0; j < 10; j++)
-    {
-        arrpush(score, recipes[(N_RECIPES + j) % arrlen(recipes)] + '0');
-    }
-    arrpush(score, '\0');
+        result[j] = (char)(recipes[after + j] + '0');
+    result[10] = '\0';
+    arrfree(recipes);
+}
 
-    printf("result part 1 is %s\n", score);
-
-    arena_destroy(&arena);
-    return result;
+static int matches_target(const uint8_t *recipes, const uint8_t *target, size_t length, size_t end)
+{
+    return end >= length && recipes[end - length] == target[0] &&
+           memcmp(recipes + end - length, target, length) == 0;
 }
 
 /* Part 2 implementation */
-static int solve_part2(void)
+static size_t solve_part2(const uint8_t *target, size_t length)
 {
-    Arena arena = arena_create(mega_byte * 1024); /* 1MB arena */
-    int result = 0;
     uint8_t *recipes = NULL;
     size_t first = 0, second = 1;
-    size_t partial_val = 0;
-    size_t i = 0, j = 0;
-    size_t count_match = 0;
-    size_t offset = 0;
-
-    arrinit(recipes, &arena);
+    unsigned sum;
+    size_t end, result;
 
     arrpush(recipes, 3);
     arrpush(recipes, 7);
+    /* The target can already occur in the initial scoreboard. */
+    for (end = length; end <= arrlen(recipes); end++)
+        if (matches_target(recipes, target, length, end))
+            goto found;
 
     while (1)
     {
-        partial_val = recipes[first] + recipes[second];
-        if (partial_val < 10)
+        sum = recipes[first] + recipes[second];
+        if (sum >= 10)
         {
-            arrpush(recipes, partial_val);
-            /* offset = 1; */
-        }
-        else
-        {
-            arrpush(recipes, (uint8_t)(partial_val / 10));
-            arrpush(recipes, (uint8_t)(partial_val % 10));
-            offset = 1;
-        }
-
-        update_position(&first, &second, recipes);
-        if (arrlen(recipes) > TARGETLEN)
-        {
-            // we need to check if the growth was 1 or two, otherwise we could miss a match
-            i = arrlen(recipes) - offset;
-            for (j = TARGETLEN; j > 0; j--)
-            {
-
-                if (recipes[i - j] == target[TARGETLEN - j])
-                {
-                    count_match += 1;
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            if (count_match != TARGETLEN)
-            {
-                count_match = 0;
-                offset = 0;
-            }
-            else
-            {
+            arrpush(recipes, 1);
+            end = arrlen(recipes);
+            if (matches_target(recipes, target, length, end))
                 break;
-            }
+            sum -= 10;
         }
+        arrpush(recipes, (uint8_t)sum);
+        end = arrlen(recipes);
+        if (matches_target(recipes, target, length, end))
+            break;
+        update_position(&first, &second, recipes);
     }
-
-    // 20298300
-    printf("result part 2 is %zu\n", i - TARGETLEN);
-
-    arena_destroy(&arena);
+found:
+    result = end - length;
+    arrfree(recipes);
     return result;
 }
 
 /* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms)
+static void print_solution(const char *part1_result, size_t part2_result, double time_ms)
 {
     printf("=== day_14 Results ===\n");
-    printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
+    printf("Part 1: %s\n", part1_result);
+    printf("Part 2: %zu\n", part2_result);
     printf("Time: %.3f ms\n", time_ms);
     printf("===================\n");
 }
@@ -226,7 +183,9 @@ int main(int argc, char **argv)
     FILE *file;
     struct timeval start, end;
     double time_spent;
-    int part1_result, part2_result;
+    char part1_result[11];
+    size_t after, part2_result;
+    uint8_t *target = NULL;
 
     /* Determine input filename */
     if (argc > 1)
@@ -247,33 +206,28 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (!read_input(file, &after, &target))
+    {
+        printf("Error: Expected one decimal recipe count in '%s'\n", filename);
+        arrfree(target);
+        fclose(file);
+        return 1;
+    }
+    fclose(file);
+
     /* Solve part 1 */
     gettimeofday(&start, NULL);
-    part1_result = solve_part1();
-
-    /* Reset file pointer for part 2 */
-    rewind(file);
+    solve_part1(after, part1_result);
 
     /* Solve part 2 */
-    part2_result = solve_part2();
+    part2_result = solve_part2(target, arrlen(target));
     gettimeofday(&end, NULL);
-
-    fclose(file);
+    arrfree(target);
 
     /* Calculate time */
     time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
 
-    /* Print results */
-    if (part1_result >= 0 && part2_result >= 0)
-    {
-        print_solution(part1_result, part2_result, time_spent);
-    }
-    else
-    {
-        printf("Error: Failed to solve problem\n");
-        return 1;
-    }
-
+    print_solution(part1_result, part2_result, time_spent);
     return 0;
 }
