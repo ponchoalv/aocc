@@ -194,7 +194,11 @@ bool build_and_run_day(int year, int day, const char *input_file)
     snprintf(build_dir, sizeof(build_dir), BUILD_FOLDER "%s/", year_str);
     snprintf(src_file, sizeof(src_file), SRC_FOLDER "%s/%s/solution.c", year_str, day_folder);
     snprintf(old_src_file, sizeof(old_src_file), SRC_FOLDER "%s/%s.c", year_str, day_str);
+#ifdef _WIN32
+    snprintf(exe_file, sizeof(exe_file), "%s%s.exe", build_dir, day_str);
+#else
     snprintf(exe_file, sizeof(exe_file), "%s%s", build_dir, day_str);
+#endif
     snprintf(default_input, sizeof(default_input), SRC_FOLDER "%s/%s/input.txt", year_str, day_folder);
     snprintf(old_input, sizeof(old_input), "%s_day_%d.txt", year_str, day);
 
@@ -237,6 +241,7 @@ bool build_and_run_day(int year, int day, const char *input_file)
     nob_cmd_append(&cmd, "-I" LIBS);
 
     // Add GSL flags for specific days that need it
+    // TODO: add an equivalent include path for windows
     if (day == 24 && year == 2023)
     {
         nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");

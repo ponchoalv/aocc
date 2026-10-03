@@ -4,6 +4,8 @@ build/
 # Nob build system executables
 nob
 nob.old
+nob.exe
+nob.exe.old
 
 # Common C artifacts
 *.o
