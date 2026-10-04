@@ -29,6 +29,12 @@
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 
+typedef struct
+{
+    int x;
+    int y;
+} Vec2;
+
 
 /* Problem-specific data structures */
 typedef struct
