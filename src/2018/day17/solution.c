@@ -29,12 +29,15 @@
 #define PCH_DS_IMPLEMENTATION
 #include "pch_ds.h"
 
+
 /* Problem-specific data structures */
 typedef struct
 {
-    /* TODO: Define your data structure here */
-    int placeholder;
-} ProblemData;
+    Vec2 key;
+    char value;
+} Tile;
+
+
 
 /* Function prototypes */
 static int solve_part1(FILE *file);
@@ -47,6 +50,14 @@ static int solve_part1(FILE *file)
     Arena arena = arena_create(mega_byte); /* 1MB arena */
     int result = 0;
     char line[256];
+    int single = 0;
+    int lh = 0 , rh = 0;
+    int maxx = 0;
+    int maxy = 0;
+    Tile *grid = NULL;
+    int i = 0;
+
+    bhinit(grid, &arena);
 
     /* TODO: Implement part 1 solution here
      * Example: reading line by line
@@ -65,9 +76,41 @@ static int solve_part1(FILE *file)
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        /* TODO: Process each line */
+        printf("%s", line);
+        if (sscanf(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
+        {
+            printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
+            for (i = lh; i<=rh; i++)
+            {
+                Vec2 pos = {0};
+                pos.x = single;
+                pos.y = i;
+                tile.type = '#';
+                arrpush(grid.tiles, tile);
+            }
+            if(rh > maxy) {
+                maxy = rh;
+            }
+        } else if (sscanf(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
+        {
+            printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
+            for (i = lh; i<=rh; i++)
+            {
+                Vec2 pos = {0};
+                pos.y = single;
+                pos.x = i;
+                tile.type = '#';
+                arrpush(grid.tiles, tile);
+            }
+            if (rh > maxx)
+            {
+                maxx = rh;
+            }
+        }
         result++;
     }
+
+
 
     arena_destroy(&arena);
     return result;
