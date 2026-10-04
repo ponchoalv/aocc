@@ -35,15 +35,12 @@ typedef struct
     int y;
 } Vec2;
 
-
 /* Problem-specific data structures */
 typedef struct
 {
     Vec2 key;
     char value;
 } Tile;
-
-
 
 /* Function prototypes */
 static int solve_part1(FILE *file);
@@ -57,9 +54,10 @@ static int solve_part1(FILE *file)
     int result = 0;
     char line[256];
     int single = 0;
-    int lh = 0 , rh = 0;
+    int lh = 0, rh = 0;
     int maxx = 0;
     int maxy = 0;
+    int minx = INT_MAX;
     Tile *grid = NULL;
     int i = 0;
 
@@ -83,40 +81,76 @@ static int solve_part1(FILE *file)
     while (fgets(line, sizeof(line), file))
     {
         printf("%s", line);
-        if (sscanf(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
+        if (sscanf_s(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
         {
             printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
-            for (i = lh; i<=rh; i++)
+            for (i = lh; i <= rh; i++)
             {
                 Vec2 pos = {0};
+
                 pos.x = single;
                 pos.y = i;
-                tile.type = '#';
-                arrpush(grid.tiles, tile);
+                bhput(grid, pos, '#');
             }
-            if(rh > maxy) {
+            if (rh > maxy)
+            {
                 maxy = rh;
             }
-        } else if (sscanf(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
+
+            if (single > maxx)
+            {
+                maxx = single;
+            }
+
+            if (single < minx)
+            {
+                minx = single;
+            }
+        }
+        else if (sscanf_s(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
         {
             printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
-            for (i = lh; i<=rh; i++)
+            for (i = lh; i <= rh; i++)
             {
                 Vec2 pos = {0};
+
                 pos.y = single;
                 pos.x = i;
-                tile.type = '#';
-                arrpush(grid.tiles, tile);
+
+                bhput(grid, pos, '#');
             }
             if (rh > maxx)
             {
                 maxx = rh;
             }
+
+            if (single > maxy)
+            {
+                maxy = single;
+            }
+
+            if (lh < minx)
+            {
+                minx = lh;
+            }
         }
         result++;
     }
 
-
+    {
+        Vec2 pos = {0};
+        int x, y = 0;
+        for (y = 0; y <= maxy; y++)
+        {
+            for (x = minx - 1; x <= maxx + 1; x++)
+            {
+                pos.x = x;
+                pos.y = y;
+                printf("%s", bhgeti(grid, pos) == -1 ? "." : "#");
+            }
+            printf("\n");
+        }
+    }
 
     arena_destroy(&arena);
     return result;
