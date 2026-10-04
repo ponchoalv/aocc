@@ -5,10 +5,8 @@
             "includePath": [
                 "${workspaceFolder}/**",
                 "${workspaceFolder}/src",
-                "/opt/homebrew/opt/gsl/include",
-                "/opt/homebrew/opt/llvm/include",
+                "${workspaceFolder}/libs",
                 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
-                "/opt/homebrew/opt/llvm/include/c++/v1",
                 "/Library/Developer/CommandLineTools/usr/lib/clang/21/include"
             ],
             "defines": [
@@ -18,7 +16,7 @@
             "macFrameworkPath": [
                 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks"
             ],
-            "compilerPath": "/opt/homebrew/opt/llvm/bin/clang",
+            "compilerPath": "/usr/bin/clang",
             "cStandard": "c89",
             "cppStandard": "c++17",
             "intelliSenseMode": "macos-clang-x64",
