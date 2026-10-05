@@ -16,6 +16,7 @@
 
 #if defined(_WIN32)
 #define OPEN_FILE(file_ptr, filename, mode) (fopen_s(&(file_ptr), (filename), (mode)) == 0)
+#define sscanf sscanf_s
 #else
 #define OPEN_FILE(file_ptr, filename, mode) (((file_ptr) = fopen((filename), (mode))) != NULL)
 #endif

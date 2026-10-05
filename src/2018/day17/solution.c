@@ -16,6 +16,7 @@
 
 #if defined(_WIN32)
 #define OPEN_FILE(file_ptr, filename, mode) (fopen_s(&(file_ptr), (filename), (mode)) == 0)
+#define sscanf sscanf_s
 #else
 #define OPEN_FILE(file_ptr, filename, mode) (((file_ptr) = fopen((filename), (mode))) != NULL)
 #endif
@@ -50,7 +51,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
     int result = 0;
     char line[256];
     int single = 0;
@@ -80,10 +81,10 @@ static int solve_part1(FILE *file)
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        printf("%s", line);
-        if (sscanf_s(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
+        // printf("%s", line);
+        if (sscanf(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
         {
-            printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
+            // printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
             for (i = lh; i <= rh; i++)
             {
                 Vec2 pos = {0};
@@ -107,9 +108,9 @@ static int solve_part1(FILE *file)
                 minx = single;
             }
         }
-        else if (sscanf_s(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
+        else if (sscanf(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
         {
-            printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
+            // printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
             for (i = lh; i <= rh; i++)
             {
                 Vec2 pos = {0};
@@ -139,16 +140,39 @@ static int solve_part1(FILE *file)
 
     {
         Vec2 pos = {0};
-        int x, y = 0;
-        for (y = 0; y <= maxy; y++)
+        char *rendered = NULL;
+        char c = {0};
+        int width = (maxx + 2) - (minx - 1);
+        int x = 0, y = 0;
+        size_t idx = 0;
+
+        arrinit(rendered, &arena);
+
+        for (y = 0; y < maxy+1; y++)
         {
-            for (x = minx - 1; x <= maxx + 1; x++)
+            for (x = minx - 1; x < maxx + 2; x++)
             {
                 pos.x = x;
                 pos.y = y;
-                printf("%s", bhgeti(grid, pos) == -1 ? "." : "#");
+                // printf("%s", bhgeti(grid, pos) == -1 ? "." : "#");
+                if (x == 500 && y == 0)
+                {
+                    arrpush(rendered, '+');
+                } else {
+                    arrpush(rendered, bhgeti(grid, pos) == -1 ? '.' : '#');
+                }
             }
-            printf("\n");
+        }
+            // arrpush(rendered, '\n');
+            // printf("\n");
+
+        arrforeach(idx, c, rendered)
+        {
+            if ((idx+1) % width == 0) {
+                    printf("%c\n", c);
+            } else {
+                printf("%c", c);
+            }
         }
     }
 
@@ -239,7 +263,7 @@ int main(int argc, char **argv)
     time_spent = (double)(end.QuadPart - start.QuadPart) * 1000.0 / (double)frequency.QuadPart;
 #else
     gettimeofday(&end, NULL);
-    time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
+    time_spent = (double)(end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_usec - start.tv_usec) / 1000.0;
 #endif
 
