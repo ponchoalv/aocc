@@ -45,159 +45,50 @@ typedef struct
 
 /* Function prototypes */
 static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
+static int solve_part2(void);
 static void print_solution(int part1_result, int part2_result, double time_ms);
+static void parse_input(FILE *file, Tile **clay, char **grid, int *mixx, int *maxx, int *miny, int *maxy, int *width,
+                        int *spring_pos);
+/* static void print_grid(char *grid, int width); */
+static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 spring_pos, Arena *arena);
+static size_t count_water_spring(char *grid, const char *ws);
+
+char *grid = NULL;
+Arena arena = {0}; /* 1MB arena */
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 2); /* 1MB arena */
-    int result = 0;
-    char line[256];
-    int single = 0;
-    int lh = 0, rh = 0;
+
     int maxx = 0;
     int maxy = 0;
+    int miny = INT_MAX;
     int minx = INT_MAX;
-    Tile *grid = NULL;
-    int i = 0;
+    int width;
+    int spring_pos_x;
+    Vec2 spring_pos = {0};
+    Tile *clay = NULL;
 
-    bhinit(grid, &arena);
+    arena = arena_create(mega_byte * 2); /* 1MB arena */
+    bhinit(clay, &arena);
+    arrinit(grid, &arena);
 
-    /* TODO: Implement part 1 solution here
-     * Example: reading line by line
-     * while (fgets(line, sizeof(line), file)) {
-     *     // Process each line
-     *     // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
-     * }
-     *
-     * Example: reading integers directly
-     * int value;
-     * while (fscanf(file, "%d", &value) == 1) {
-     *     // Process each integer
-     * }
-     */
+    parse_input(file, &clay, &grid, &minx, &maxx, &miny, &maxy, &width, &spring_pos_x);
+    /* printf("spring x pos is = (%d, 0) -> %c\n", spring_pos, grid[spring_pos]); */
 
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
-    {
-        // printf("%s", line);
-        if (sscanf(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
-        {
-            // printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
-            for (i = lh; i <= rh; i++)
-            {
-                Vec2 pos = {0};
+    /* print_grid(grid, width); */
 
-                pos.x = single;
-                pos.y = i;
-                bhput(grid, pos, '#');
-            }
-            if (rh > maxy)
-            {
-                maxy = rh;
-            }
+    spring_pos.x = spring_pos_x;
+    spring_pos.y = miny;
 
-            if (single > maxx)
-            {
-                maxx = single;
-            }
-
-            if (single < minx)
-            {
-                minx = single;
-            }
-        }
-        else if (sscanf(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
-        {
-            // printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
-            for (i = lh; i <= rh; i++)
-            {
-                Vec2 pos = {0};
-
-                pos.y = single;
-                pos.x = i;
-
-                bhput(grid, pos, '#');
-            }
-            if (rh > maxx)
-            {
-                maxx = rh;
-            }
-
-            if (single > maxy)
-            {
-                maxy = single;
-            }
-
-            if (lh < minx)
-            {
-                minx = lh;
-            }
-        }
-        result++;
-    }
-
-    {
-        Vec2 pos = {0};
-        char *rendered = NULL;
-        char c = {0};
-        int width = (maxx + 2) - (minx - 1);
-        int x = 0, y = 0;
-        size_t idx = 0;
-
-        arrinit(rendered, &arena);
-
-        for (y = 0; y < maxy+1; y++)
-        {
-            for (x = minx - 1; x < maxx + 2; x++)
-            {
-                pos.x = x;
-                pos.y = y;
-                // printf("%s", bhgeti(grid, pos) == -1 ? "." : "#");
-                if (x == 500 && y == 0)
-                {
-                    arrpush(rendered, '+');
-                } else {
-                    arrpush(rendered, bhgeti(grid, pos) == -1 ? '.' : '#');
-                }
-            }
-        }
-            // arrpush(rendered, '\n');
-            // printf("\n");
-
-        arrforeach(idx, c, rendered)
-        {
-            if ((idx+1) % width == 0) {
-                    printf("%c\n", c);
-            } else {
-                printf("%c", c);
-            }
-        }
-    }
-
-    arena_destroy(&arena);
-    return result;
+    simulate_spring_water_fall(grid, width, maxy + 1, spring_pos, &arena);
+    return count_water_spring(grid, "~|");
 }
 
 /* Part 2 implementation */
-static int solve_part2(FILE *file)
+static int solve_part2(void)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
-    int result = 0;
-    char line[256];
-
-    /* TODO: Implement part 2 solution here */
-
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
-    {
-        /* TODO: Process each line */
-        result++;
-    }
-
-    arena_destroy(&arena);
-    return result;
+    return count_water_spring(grid, "~");
 }
 
 /* Print formatted solution */
@@ -256,7 +147,7 @@ int main(int argc, char **argv)
     rewind(file);
 
     /* Solve part 2 */
-    part2_result = solve_part2(file);
+    part2_result = solve_part2();
 
 #if defined(_WIN32)
     QueryPerformanceCounter(&end);
@@ -268,6 +159,7 @@ int main(int argc, char **argv)
 #endif
 
     fclose(file);
+    arena_destroy(&arena);
 
     /* Print results */
     if (part1_result >= 0 && part2_result >= 0)
@@ -281,4 +173,264 @@ int main(int argc, char **argv)
     }
 
     return 0;
+}
+
+static void parse_input(FILE *file, Tile **clay, char **grid, int *minx, int *maxx, int *miny, int *maxy, int *width,
+                        int *spring_pos)
+{
+    char line[256] = {0};
+    int single = 0;
+    int lh = 0;
+    int rh = 0;
+    Vec2 pos = {0};
+    int x = 0, y = 0, i = 0;
+
+    while (fgets(line, sizeof(line), file))
+    {
+        // printf("%s", line);
+        if (sscanf(line, "x=%d, y=%d..%d\n", &single, &lh, &rh) == 3)
+        {
+            // printf("en x tenes = %d, en y (%d, %d)\n", single, lh, rh);
+            for (i = lh; i <= rh; i++)
+            {
+                pos.x = single;
+                pos.y = i;
+                bhput(*clay, pos, '#');
+            }
+            if (rh > *maxy)
+            {
+                *maxy = rh;
+            }
+
+            if (lh < *miny)
+            {
+                *miny = lh;
+            }
+
+            if (single > *maxx)
+            {
+                *maxx = single;
+            }
+
+            if (single < *minx)
+            {
+                *minx = single;
+            }
+        }
+        else if (sscanf(line, "y=%d, x=%d..%d\n", &single, &lh, &rh) == 3)
+        {
+            // printf("en y tenes = %d, en x (%d, %d)\n", single, lh, rh);
+            for (i = lh; i <= rh; i++)
+            {
+                pos.y = single;
+                pos.x = i;
+
+                bhput(*clay, pos, '#');
+            }
+            if (rh > *maxx)
+            {
+                *maxx = rh;
+            }
+
+            if (single > *maxy)
+            {
+                *maxy = single;
+            }
+
+            if (single < *miny)
+            {
+                *miny = single;
+            }
+
+            if (lh < *minx)
+            {
+                *minx = lh;
+            }
+        }
+    }
+
+    *width = (*maxx + 2) - (*minx - 1);
+    *spring_pos = 500 - (*minx - 1);
+    for (y = 0; y < *maxy + 1; y++)
+    {
+        for (x = *minx - 1; x < *maxx + 2; x++)
+        {
+            pos.x = x;
+            pos.y = y;
+            // printf("%s", bhgeti(grid, pos) == -1 ? "." : "#");
+            if (x == 500 && y == 0)
+            {
+                arrpush(*grid, '+');
+            }
+            else
+            {
+                arrpush(*grid, bhgeti(*clay, pos) == -1 ? '.' : '#');
+            }
+        }
+    }
+}
+
+/* static void print_grid(char *grid, int width) */
+/* { */
+/*     char c; */
+/*     size_t idx; */
+/*     arrforeach(idx, c, grid) */
+/*     { */
+/*         if ((idx + 1) % width == 0) */
+/*         { */
+/*             printf("%c\n", c); */
+/*         } */
+/*         else */
+/*         { */
+/*             printf("%c", c); */
+/*         } */
+/*     } */
+/* } */
+
+static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 spring_pos, Arena *arena)
+{
+    Vec2 *queue = NULL;
+
+    rinit(queue, arena);
+
+    renq(queue, spring_pos);
+
+    while (!rempty(queue))
+    {
+        Vec2 new_pos = {0};
+        Vec2 pos = rdeq(queue);
+
+        // check downwards
+        if (pos.y >= height)
+            continue;
+
+        if (grid[pos.y * width + pos.x] == '~')
+            continue;
+
+        if (grid[pos.y * width + pos.x] != '+')
+            grid[pos.y * width + pos.x] = '|';
+
+        if (pos.y + 1 >= height)
+            continue;
+
+        if (grid[(pos.y + 1) * width + pos.x] == '.' || grid[(pos.y + 1) * width + pos.x] == '|')
+        {
+            new_pos.x = pos.x;
+            new_pos.y = pos.y + 1;
+            if (new_pos.y != height)
+                renq(queue, new_pos);
+        }
+        else if (pos.y + 1 != height)
+        {
+            int x = 0;
+            int rx = pos.x;
+            int lx = pos.x;
+            // we need to move to the sides and track if we have wall on each side, not sure about the drop_
+            int right_wall = 0;
+            int left_wall = 0;
+            int drop_left = 0;
+            int drop_right = 0;
+
+            // go right
+            for (rx = pos.x; rx < width; ++rx)
+            {
+                if (grid[pos.y * width + rx] == '#' && grid[(pos.y + 1) * width + rx] != '.')
+                {
+                    right_wall = 1;
+                    break;
+                }
+                // | or . won't prevent water to drop / we don't need else if due the break in previous statement
+                if (pos.y != height && (grid[(pos.y + 1) * width + rx] == '.' || grid[(pos.y + 1) * width + rx] == '|'))
+                {
+                    drop_right = 1;
+                    break;
+                }
+            }
+
+            // go left
+            for (lx = pos.x; lx >= 0; --lx)
+            {
+                if (grid[pos.y * width + lx] == '#' && grid[(pos.y + 1) * width + lx] != '.')
+                {
+                    left_wall = 1;
+                    break;
+                }
+
+                // | or . won't prevent water to drop
+                if (pos.y != height && (grid[(pos.y + 1) * width + lx] == '.' || grid[(pos.y + 1) * width + lx] == '|'))
+                {
+                    drop_left = 1;
+                    break;
+                }
+            }
+
+            // water is trapped within walls and should rest in there
+            if (right_wall && left_wall)
+            {
+                if (pos.y - 1 >= 0)
+                {
+                    new_pos.x = pos.x;
+                    new_pos.y = pos.y - 1;
+                    renq(queue, new_pos);
+                }
+
+                for (x = lx + 1; x < rx; ++x)
+                {
+                    grid[pos.y * width + x] = '~';
+                }
+            }
+
+            // water is dropping from left or right
+            if (drop_right || drop_left)
+            {
+                // if drops from both sides we should enque a drop on right side (rx) and left side (lx)
+                if (drop_right && drop_left)
+                {
+                    new_pos.x = rx;
+                    new_pos.y = pos.y;
+                    renq(queue, new_pos);
+
+                    new_pos.x = lx;
+                    new_pos.y = pos.y;
+                    renq(queue, new_pos);
+                }
+                else if (drop_right)
+                {
+                    new_pos.x = rx;
+                    new_pos.y = pos.y;
+                    renq(queue, new_pos);
+                }
+                else if (drop_left)
+                {
+                    new_pos.x = lx;
+                    new_pos.y = pos.y;
+                    renq(queue, new_pos);
+                }
+
+                // if the water is dropping in that level and it wasn't set as ~ it should be |
+                for (x = lx + 1; x < rx; ++x)
+                {
+                    if (grid[pos.y * width + x] == '.')
+                        grid[pos.y * width + x] = '|';
+                }
+
+            }
+        }
+    }
+
+    /* printf("\n"); */
+    /* print_grid(grid, width); */
+}
+
+static size_t count_water_spring(char *grid, const char *ws)
+{
+    size_t result = 0;
+    char c = {0};
+    size_t idx = 0;
+    arrforeach(idx, c, grid)
+    {
+        if (strchr(ws, c))
+            ++result;
+    }
+    return result;
 }
