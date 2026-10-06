@@ -54,7 +54,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
 static size_t count_water_spring(char *grid, const char *ws);
 
 char *grid = NULL;
-Arena arena = {0}; /* 1MB arena */
+Arena arena = {0};
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
@@ -69,7 +69,7 @@ static int solve_part1(FILE *file)
     Vec2 spring_pos = {0};
     Tile *clay = NULL;
 
-    arena = arena_create(mega_byte * 2); /* 1MB arena */
+    arena = arena_create(mega_byte * 2); /* 2MB arena */
     bhinit(clay, &arena);
     arrinit(grid, &arena);
 
