@@ -51,10 +51,10 @@ static void parse_input(FILE *file, Tile **clay, char **grid, int *mixx, int *ma
                         int *spring_pos);
 /* static void print_grid(char *grid, int width); */
 static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 spring_pos, Arena *arena);
-static size_t count_water_spring(char *grid, const char *ws);
+static size_t count_water_spring(const char *grid, const char *ws);
 
-char *grid = NULL;
-Arena arena = {0};
+static char *grid = NULL;
+static Arena arena = {0};
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
@@ -79,13 +79,13 @@ static int solve_part1(FILE *file)
     spring_pos.x = spring_pos_x;
     spring_pos.y = miny;
     simulate_spring_water_fall(grid, width, maxy + 1, spring_pos, &arena);
-    return count_water_spring(grid, "~|");
+    return (int)count_water_spring(grid, "~|");
 }
 
 /* Part 2 implementation */
 static int solve_part2(void)
 {
-    return count_water_spring(grid, "~");
+    return (int)count_water_spring(grid, "~");
 }
 
 /* Print formatted solution */
@@ -422,7 +422,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
     }
 }
 
-static size_t count_water_spring(char *grid, const char *ws)
+static size_t count_water_spring(const char *grid, const char *ws)
 {
     size_t result = 0;
     char c = {0};
