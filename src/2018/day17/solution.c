@@ -289,6 +289,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
     Vec2 *queue = NULL;
 
     rinit(queue, arena);
+    rsetcap(queue, 16);
 
     renq(queue, spring_pos);
 
@@ -321,7 +322,8 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
             if (new_pos.y != height)
                 renq(queue, new_pos);
         }
-        else if (pos.y + 1 != height)
+        // if we are in the last row do not try to move to the sides
+        else if (pos.y != height)
         {
             int x = 0;
             int rx = pos.x;
@@ -366,7 +368,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
                 }
             }
 
-            // water is trapped within walls and should rest in there
+            // water is trapped within walls and should rest and we mod the grid with (~) in those tiles
             if (right_wall && left_wall)
             {
                 if (pos.y - 1 >= 0)
@@ -382,7 +384,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
                 }
             }
 
-            // water is dropping from left or right
+            // water is dropping from left or right the grid would be (|) in those tiles and it should drop from right or left
             if (drop_right || drop_left)
             {
                 // if drops from both sides we should enque a drop on right side (rx) and left side (lx)
@@ -418,9 +420,6 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
             }
         }
     }
-
-    /* printf("\n"); */
-    /* print_grid(grid, width); */
 }
 
 static size_t count_water_spring(char *grid, const char *ws)
