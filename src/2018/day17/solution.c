@@ -74,13 +74,10 @@ static int solve_part1(FILE *file)
     arrinit(grid, &arena);
 
     parse_input(file, &clay, &grid, &minx, &maxx, &miny, &maxy, &width, &spring_pos_x);
-    /* printf("spring x pos is = (%d, 0) -> %c\n", spring_pos, grid[spring_pos]); */
 
-    /* print_grid(grid, width); */
 
     spring_pos.x = spring_pos_x;
     spring_pos.y = miny;
-
     simulate_spring_water_fall(grid, width, maxy + 1, spring_pos, &arena);
     return count_water_spring(grid, "~|");
 }
@@ -304,15 +301,19 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
         if (pos.y >= height)
             continue;
 
+        // if already resting water, do not do anything
         if (grid[pos.y * width + pos.x] == '~')
             continue;
 
+        // if it is the initial + do not change to |
         if (grid[pos.y * width + pos.x] != '+')
             grid[pos.y * width + pos.x] = '|';
 
+        // if the next tile is outside the range do not continue
         if (pos.y + 1 >= height)
             continue;
 
+        // if you can go downwards and is empty or in a spring, go
         if (grid[(pos.y + 1) * width + pos.x] == '.' || grid[(pos.y + 1) * width + pos.x] == '|')
         {
             new_pos.x = pos.x;
@@ -334,6 +335,7 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
             // go right
             for (rx = pos.x; rx < width; ++rx)
             {
+                // if we reach a clay on the right, stop moving and record that.
                 if (grid[pos.y * width + rx] == '#' && grid[(pos.y + 1) * width + rx] != '.')
                 {
                     right_wall = 1;
@@ -413,7 +415,6 @@ static void simulate_spring_water_fall(char *grid, int width, int height, Vec2 s
                     if (grid[pos.y * width + x] == '.')
                         grid[pos.y * width + x] = '|';
                 }
-
             }
         }
     }
