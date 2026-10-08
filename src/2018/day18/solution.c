@@ -50,7 +50,7 @@ const Vec2 DIRS[DIRS_TOTAL] = {{0, 1}, {0, -1}, {1, -1}, {-1, 1}, {-1, -1}, {1, 
 /* Function prototypes */
 static size_t solve_part1(FILE *file);
 static size_t solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+static void print_solution(size_t part1_result, size_t part2_result, double time_ms);
 static void parse_input(FILE *file, char **grid, int *width, int *height);
 static void simulate_changes(char **grid, int width, int height, int minutes, Arena *arena);
 static size_t count_wood_and_lumberyard(const char *grid);
@@ -80,12 +80,12 @@ static void simulate_changes(char **grid, int width, int height, int minutes, Ar
 {
     char *next_grid = NULL;
     int i = 0;
-    size_t *counted = NULL;
-    int found = 0;
+    char **grids = NULL;
+    size_t found = PCH_MAX_IDX;
 
     if (minutes == 1000000000)
     {
-        arrinit(counted, arena);
+        arrinit(grids, arena);
     }
 
     for (i = 0; i < minutes; ++i)
@@ -142,38 +142,35 @@ static void simulate_changes(char **grid, int width, int height, int minutes, Ar
 
         if (minutes == 1000000000)
         {
-            size_t current_count = count_wood_and_lumberyard(next_grid);
             size_t the_index = 0;
-            size_t the_counted = 0;
+            char *line = NULL;
+            char *snapshot = NULL;
 
-            if (i > 1000)
+            arrforeach(the_index, line, grids)
             {
-                arrforeach(the_index, the_counted, counted)
+                if (memcmp(next_grid, line, arrlen(next_grid)) == 0)
                 {
-                    if (the_counted == current_count)
-                    {
-                        found = 1;
-                        break;
-                    }
+                    found = the_index;
+                    break;
                 }
             }
-            arrpush(counted, current_count);
+
+            arrclone(next_grid, snapshot, arena);
+            arrpush(grids, snapshot);
+
+            if (found != PCH_MAX_IDX)
+            {
+                size_t period = i - found;
+                size_t target_index = found + ((minutes - 1 - found) % period);
+
+                /* printf("found %lu, period %lu, target_index %lu\n", found, period, target_index); */
+
+                arrclone(grids[target_index], *grid, arena);
+                break;
+            }
         }
 
         arrclone(next_grid, *grid, arena);
-
-        if (found)
-            break;
-    }
-
-    if (minutes == 1000000000)
-    {
-        size_t in = 0;
-        size_t c = 0;
-        arrforeach(in, c, counted)
-        {
-            printf("%lu at %lu\n", c, in);
-        }
     }
 }
 
@@ -196,14 +193,14 @@ static size_t count_wood_and_lumberyard(const char *grid)
         }
     }
 
-    printf("lumberyads %lu, trees %lu\n", lumberyards_count, trees_count);
+    /* printf("lumberyads %lu, trees %lu\n", lumberyards_count, trees_count); */
     return lumberyards_count * trees_count;
 }
 
 /* Part 1 implementation */
 static size_t solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 16); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 1); /* 1MB arena */
     char *grid = NULL;
     int width = 0, height = 0;
     size_t result = 0;
@@ -232,7 +229,7 @@ static size_t solve_part1(FILE *file)
 /* Part 2 implementation */
 static size_t solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 64); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 32); /* 1MB arena */
     char *grid = NULL;
     int width = 0, height = 0;
     size_t result = 0;
@@ -254,6 +251,7 @@ static size_t solve_part2(FILE *file)
         }
     }
 
+    /* printf("grids len %lu, found at %lu\n", arrlen(grids), found); */
     result = count_wood_and_lumberyard(grid);
     arena_destroy(&arena);
 
@@ -262,11 +260,11 @@ static size_t solve_part2(FILE *file)
 }
 
 /* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms)
+static void print_solution(size_t part1_result, size_t part2_result, double time_ms)
 {
     printf("=== day_18 Results ===\n");
-    printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
+    printf("Part 1: %lu\n", part1_result);
+    printf("Part 2: %lu\n", part2_result);
     printf("Time: %.3f ms\n", time_ms);
     printf("===================\n");
 }
