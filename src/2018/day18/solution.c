@@ -208,19 +208,19 @@ static size_t solve_part1(FILE *file)
     arrinit(grid, &arena);
 
     parse_input(file, &grid, &width, &height);
-    printf("width %d, height %d\n", width, height);
+    /* printf("width %d, height %d\n", width, height); */
 
     simulate_changes(&grid, width, height, 10, &arena);
-    {
-        size_t idx = 0;
-        char c;
-        arrforeach(idx, c, grid)
-        {
-            printf("%c", c);
-            if ((idx + 1) % width == 0)
-                printf("\n");
-        }
-    }
+    /* { */
+    /*     size_t idx = 0; */
+    /*     char c; */
+    /*     arrforeach(idx, c, grid) */
+    /*     { */
+    /*         printf("%c", c); */
+    /*         if ((idx + 1) % width == 0) */
+    /*             printf("\n"); */
+    /*     } */
+    /* } */
 
     result = count_wood_and_lumberyard(grid);
     arena_destroy(&arena);
@@ -229,7 +229,7 @@ static size_t solve_part1(FILE *file)
 /* Part 2 implementation */
 static size_t solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 32); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 3);
     char *grid = NULL;
     int width = 0, height = 0;
     size_t result = 0;
@@ -237,21 +237,9 @@ static size_t solve_part2(FILE *file)
     arrinit(grid, &arena);
 
     parse_input(file, &grid, &width, &height);
-    printf("width %d, height %d\n", width, height);
 
     simulate_changes(&grid, width, height, 1000000000, &arena);
-    {
-        size_t idx = 0;
-        char c;
-        arrforeach(idx, c, grid)
-        {
-            printf("%c", c);
-            if ((idx + 1) % width == 0)
-                printf("\n");
-        }
-    }
 
-    /* printf("grids len %lu, found at %lu\n", arrlen(grids), found); */
     result = count_wood_and_lumberyard(grid);
     arena_destroy(&arena);
 
