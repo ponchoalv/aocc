@@ -38,13 +38,14 @@ typedef struct
     int placeholder;
 } ProblemData;
 
-typedef struct {
+typedef struct
+{
     int x;
     int y;
-}Vec2;
+} Vec2;
 
 #define DIRS_TOTAL 8
-const Vec2 DIRS[DIRS_TOTAL] = {{0,1}, {0,-1}, {1,-1}, {-1,1}, {-1,-1}, {1,1}, {1,0}, {-1,0}};
+const Vec2 DIRS[DIRS_TOTAL] = {{0, 1}, {0, -1}, {1, -1}, {-1, 1}, {-1, -1}, {1, 1}, {1, 0}, {-1, 0}};
 
 /* Function prototypes */
 static size_t solve_part1(FILE *file);
@@ -79,56 +80,119 @@ static void simulate_changes(char **grid, int width, int height, int minutes, Ar
 {
     char *next_grid = NULL;
     int i = 0;
-    for (i = 0; i < minutes; ++i) {
+    size_t *counted = NULL;
+    int found = 0;
+
+    if (minutes == 1000000000)
+    {
+        arrinit(counted, arena);
+    }
+
+    for (i = 0; i < minutes; ++i)
+    {
         int y = 0, x = 0;
         arrclone(*grid, next_grid, arena);
-        for (y = 0; y < height; ++y) {
-            for (x = 0; x < width; ++x) {
+        for (y = 0; y < height; ++y)
+        {
+            for (x = 0; x < width; ++x)
+            {
                 int trees_count = 0;
                 int lumberyards_count = 0;
                 int aidx = 0;
-                for (aidx = 0; aidx < DIRS_TOTAL; ++aidx) {
-                    if (y + DIRS[aidx].y >=0 && y + DIRS[aidx].y  < height && x + DIRS[aidx].x >=0 && x + DIRS[aidx].x < width) {
-                            switch ((*grid)[(y + DIRS[aidx].y) * width + (x + DIRS[aidx].x)]) {
-                                case '#': ++lumberyards_count; break;
-                                case '|': ++trees_count; break;
-                            }
+                for (aidx = 0; aidx < DIRS_TOTAL; ++aidx)
+                {
+                    if (y + DIRS[aidx].y >= 0 && y + DIRS[aidx].y < height && x + DIRS[aidx].x >= 0 &&
+                        x + DIRS[aidx].x < width)
+                    {
+                        switch ((*grid)[(y + DIRS[aidx].y) * width + (x + DIRS[aidx].x)])
+                        {
+                        case '#':
+                            ++lumberyards_count;
+                            break;
+                        case '|':
+                            ++trees_count;
+                            break;
+                        }
                     }
                 }
 
-                switch ((*grid)[y * width + x]) {
-                    case '.':
-                        if (trees_count >= 3) next_grid[y * width + x] = '|';
-                        break;
-                    case '|':
-                        if (lumberyards_count >= 3) next_grid[y * width + x] = '#';
-                        break;
-                    case '#':
-                        if (lumberyards_count > 0 && trees_count > 0) {
-                            next_grid[y * width + x] = '#';
-                        }
-                        else {
-                            next_grid[y * width + x] = '.';
-                        }
-                        break;
+                switch ((*grid)[y * width + x])
+                {
+                case '.':
+                    if (trees_count >= 3)
+                        next_grid[y * width + x] = '|';
+                    break;
+                case '|':
+                    if (lumberyards_count >= 3)
+                        next_grid[y * width + x] = '#';
+                    break;
+                case '#':
+                    if (lumberyards_count > 0 && trees_count > 0)
+                    {
+                        next_grid[y * width + x] = '#';
+                    }
+                    else
+                    {
+                        next_grid[y * width + x] = '.';
+                    }
+                    break;
                 }
             }
         }
-        if (i >= 10000 && i <= 10112)
-            printf("counted %lu, minute %d\n", count_wood_and_lumberyard(*grid), i);
+
+        if (minutes == 1000000000)
+        {
+            size_t current_count = count_wood_and_lumberyard(next_grid);
+            size_t the_index = 0;
+            size_t the_counted = 0;
+
+            if (i > 1000)
+            {
+                arrforeach(the_index, the_counted, counted)
+                {
+                    if (the_counted == current_count)
+                    {
+                        found = 1;
+                        break;
+                    }
+                }
+            }
+            arrpush(counted, current_count);
+        }
+
         arrclone(next_grid, *grid, arena);
+
+        if (found)
+            break;
+    }
+
+    if (minutes == 1000000000)
+    {
+        size_t in = 0;
+        size_t c = 0;
+        arrforeach(in, c, counted)
+        {
+            printf("%lu at %lu\n", c, in);
+        }
     }
 }
 
-static size_t count_wood_and_lumberyard(const char *grid) {
+static size_t count_wood_and_lumberyard(const char *grid)
+{
     size_t lumberyards_count = 0;
     size_t trees_count = 0;
-    size_t idx = 0;
+    size_t index = 0;
     char c;
-    arrforeach(idx, c, grid) {
-        switch (c) {
-            case '|': ++trees_count; break;
-            case '#': ++lumberyards_count; break;
+    arrforeach(index, c, grid)
+    {
+        switch (c)
+        {
+        case '|':
+            ++trees_count;
+            break;
+        case '#':
+            ++lumberyards_count;
+            break;
         }
     }
 
@@ -137,8 +201,9 @@ static size_t count_wood_and_lumberyard(const char *grid) {
 }
 
 /* Part 1 implementation */
-static size_t solve_part1(FILE *file) {
-    Arena arena = arena_create(mega_byte*2); /* 1MB arena */
+static size_t solve_part1(FILE *file)
+{
+    Arena arena = arena_create(mega_byte * 16); /* 1MB arena */
     char *grid = NULL;
     int width = 0, height = 0;
     size_t result = 0;
@@ -149,7 +214,6 @@ static size_t solve_part1(FILE *file) {
     printf("width %d, height %d\n", width, height);
 
     simulate_changes(&grid, width, height, 10, &arena);
-
     {
         size_t idx = 0;
         char c;
@@ -168,7 +232,7 @@ static size_t solve_part1(FILE *file) {
 /* Part 2 implementation */
 static size_t solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte*16); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 64); /* 1MB arena */
     char *grid = NULL;
     int width = 0, height = 0;
     size_t result = 0;
@@ -179,7 +243,6 @@ static size_t solve_part2(FILE *file)
     printf("width %d, height %d\n", width, height);
 
     simulate_changes(&grid, width, height, 1000000000, &arena);
-
     {
         size_t idx = 0;
         char c;
@@ -193,6 +256,8 @@ static size_t solve_part2(FILE *file)
 
     result = count_wood_and_lumberyard(grid);
     arena_destroy(&arena);
+
+    // 212176 at 999 is the answer
     return result;
 }
 
