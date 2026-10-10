@@ -204,7 +204,11 @@ static int solve_part1(FILE *file)
             printf("the instruction is %ld\n", ip);
             state[ip] = 0;
         }
-        else if (sscanf(line, "%s %ld %ld %ld\n", operation, &r1, &r2, &r3) == 4)
+#if defined(_WIN32)
+        else if (sscanf(line, "%4s %ld %ld %ld\n", operation, (unsigned)sizeof(operation), &r1, &r2, &r3) == 4)
+#else
+        else if (sscanf(line, "%4s %ld %ld %ld\n", operation, &r1, &r2, &r3) == 4)
+#endif
         {
             Instruction ins = {0};
             ins.r1 = r1;
@@ -272,8 +276,12 @@ static int solve_part2(FILE *file)
             printf("the instruction is %ld\n", ip);
             state[ip] = 0;
         }
-        else if (sscanf(line, "%s %ld %ld %ld\n", operation, &r1, &r2, &r3) == 4)
-        {
+#if defined(_WIN32)
+        else if (sscanf(line, "%4s %ld %ld %ld\n", operation, (unsigned)sizeof(operation), &r1, &r2, &r3) == 4)
+#else
+        else if (sscanf(line, "%4s %ld %ld %ld\n", operation, &r1, &r2, &r3) == 4)
+#endif
+            {
             Instruction ins = {0};
             ins.r1 = r1;
             ins.r2 = r2;
