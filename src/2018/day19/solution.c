@@ -201,7 +201,7 @@ static int solve_part1(FILE *file)
     {
         if (sscanf(line, "#ip %ld\n", &ip) == 1)
         {
-            printf("the instruction is %ld\n", ip);
+            /* printf("the instruction is %ld\n", ip); */
             state[ip] = 0;
         }
 #if defined(_WIN32)
@@ -215,33 +215,33 @@ static int solve_part1(FILE *file)
             ins.r2 = r2;
             ins.r3 = r3;
 
-            printf("%s -> %ld,%ld,%ld\n", operation, r1, r2, r3);
+            /* printf("%s -> %ld,%ld,%ld\n", operation, r1, r2, r3); */
             ins.fn = str_to_fn(operation);
 
             arrpush(program, ins);
         }
     }
 
-    printf("state[0] %ld\n", state[ip]);
+    /* printf("state[0] %ld\n", state[ip]); */
     {
         size_t idx = 0;
 
         for (idx = state[ip]; idx < arrlen(program); idx = state[ip] + 1)
         {
-            if (idx == 1)
-            {
-                long d;
+            /* if (idx == 1) */
+            /* { */
+            /*     long d; */
 
-                for (d = 1; d <= state[2]; ++d)
-                {
-                    if (state[2] % d == 0)
-                    {
-                        state[0] += d;
-                    }
-                }
+            /*     for (d = 1; d <= state[2]; ++d) */
+            /*     { */
+            /*         if (state[2] % d == 0) */
+            /*         { */
+            /*             state[0] += d; */
+            /*         } */
+            /*     } */
 
-                break;
-            }
+            /*     break; */
+            /* } */
 
             state[ip] = idx;
             /* printf("[%ld, %ld, %ld, %ld, %ld, %ld] -> ", state[0], state[1], state[2], state[3], state[4], state[5]); */
@@ -273,7 +273,7 @@ static int solve_part2(FILE *file)
     {
         if (sscanf(line, "#ip %ld\n", &ip) == 1)
         {
-            printf("the instruction is %ld\n", ip);
+            /* printf("the instruction is %ld\n", ip); */
             state[ip] = 0;
         }
 #if defined(_WIN32)
@@ -287,14 +287,14 @@ static int solve_part2(FILE *file)
             ins.r2 = r2;
             ins.r3 = r3;
 
-            printf("%s -> %ld,%ld,%ld\n", operation, r1, r2, r3);
+            /* printf("%s -> %ld,%ld,%ld\n", operation, r1, r2, r3); */
             ins.fn = str_to_fn(operation);
 
             arrpush(program, ins);
         }
     }
 
-    printf("state[0] %ld\n", state[ip]);
+    /* printf("state[0] %ld\n", state[ip]); */
     {
         size_t idx = 0;
         state[0] = 1;
