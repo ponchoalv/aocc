@@ -48,11 +48,14 @@ static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos, Arena *arena);
 
-static void walk_regex(char *regex, Vec2 from, TileElement **tiles)
+static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena)
 {
     Vec2 next_door = {0};
     Vec2 next_empty = {0};
     Vec2 prev_from = {0};
+    Vec2 *starting_pos = NULL;
+
+    arrinit(starting_pos, arena);
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
     {
@@ -107,13 +110,20 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles)
             from = next_empty;
             break;
         case '(':
-            prev_from = from;
+            printf("at ( %s\n", regex);
+            arrpush(starting_pos, from);
+            /* printf("from (%d, %d)\n", from.x, from.y); */
+            walk_regex(regex, from, tiles, arena);
             break;
         case '|':
-            from = prev_from;
+        {
+            Vec2 sp = arrlast(starting_pos);
+            printf("at | %s\n", regex);
+            walk_regex(regex, sp, tiles, arena);
             break;
+        }
         case ')':
-            from = prev_from;
+            /* from = prev_from; */
             break;
         case '$':
             return;
@@ -129,7 +139,7 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos
     Vec2 init_pos = {0, 0};
     bhinit(tiles, arena);
 
-    walk_regex(regex, init_pos, &tiles);
+    walk_regex(regex, init_pos, &tiles, arena);
 
     arrforeach(idx, tile, tiles)
     {
@@ -146,7 +156,7 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
     int result = 0;
     char line[14031];
     char grid[50 * 50] = {0};
