@@ -46,13 +46,12 @@ typedef struct
 static int solve_part1(FILE *file);
 static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
-static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos, Arena *arena);
+static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena);
 
 static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Vec2 **starting_pos)
 {
     Vec2 next_door = {0};
     Vec2 next_empty = {0};
-    Vec2 prev_from = {0};
 
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
@@ -114,8 +113,7 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Vec2 **start
             walk_regex(regex, from, tiles, starting_pos);
             return;
             break;
-        case '|':
-        {
+        case '|': {
             Vec2 sp = arrlast(*starting_pos);
             /* printf("at | %s\n", regex); */
             walk_regex(regex, sp, tiles, starting_pos);
@@ -136,13 +134,19 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Vec2 **start
 // V<(NN)WW
 // VW(S)WW
 
-static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos, Arena *arena)
+static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
 {
     TileElement *tiles = NULL;
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
     Vec2 *starting_pos = NULL;
+    int minx = INT_MAX;
+    int miny = INT_MAX;
+    int maxx = INT_MIN;
+    int maxy = INT_MIN;
+    int x = 0;
+    int y = 0;
 
     arrinit(starting_pos, arena);
     bhinit(tiles, arena);
@@ -151,9 +155,43 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos
 
     arrforeach(idx, tile, tiles)
     {
-        printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value);
+        if (tile.key.x < minx) minx = tile.key.x;
+        if (tile.key.y < miny) miny = tile.key.y;
+        if (tile.key.x > maxx) maxx = tile.key.x;
+        if (tile.key.y > maxy) maxy = tile.key.y;
+
+        /* printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value); */
     }
 
+    grid_size->x = maxx - minx;
+    grid_size->y = maxy - miny;
+
+    for (y = 0; y <= grid_size->y; y++)
+    {
+        for (x = 0; x <= grid_size->x; x++)
+        {
+            Vec2 cur = {0};
+            int idx = -1;
+            cur.x = x - grid_size->x/2;
+            cur.y = y - grid_size->y/2;
+            idx = bhgeti(tiles, cur);
+            if (cur.x == 0 && cur.y == 0) grid[y * grid_size->x + x] = 'X';
+            else if (idx > -1) grid[y * grid_size->x + x] =  tiles[idx].value;
+            else grid[y * grid_size->x + x] = '#';
+        }
+        /* printf("\n"); */
+    }
+
+    printf("the width is %d and height %d\n", grid_size->x, grid_size->y);
+
+    for (y = 1; y <= grid_size->y; y++)
+    {
+        for (x = 1; x <= grid_size->x; x++)
+        {
+            printf("%c", grid[y * grid_size->x + x]);
+        }
+        printf("\n");
+    }
     printf("%s\n", regex);
     // create map of Vec2 (key) char Value
     // Add all doors (- or |) and empty . positions with negative / positive values (relative to the starting position)
@@ -169,13 +207,12 @@ static int solve_part1(FILE *file)
     char line[14031];
     char grid[50 * 50] = {0};
     Vec2 grid_size = {0};
-    Vec2 start_pos = {0};
 
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
         // printf("input:\n%s\n", line);
-        build_grid(grid, line, &grid_size, &start_pos, &arena);
+        build_grid(grid, line, &grid_size, &arena);
         result++;
     }
 
