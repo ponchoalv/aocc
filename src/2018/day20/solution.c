@@ -48,25 +48,23 @@ static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos, Arena *arena);
 
-static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena)
+static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Vec2 **starting_pos)
 {
     Vec2 next_door = {0};
     Vec2 next_empty = {0};
     Vec2 prev_from = {0};
-    Vec2 *starting_pos = NULL;
 
-    arrinit(starting_pos, arena);
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
     {
         switch (*regex++)
         {
         case '^':
-            printf("at ^ %s\n", regex);
+            /* printf("at ^ %s\n", regex); */
             bhput(*tiles, from, '.');
             break;
         case 'N':
-            printf("at N %s\n", regex);
+            /* printf("at N %s\n", regex); */
             next_door.x = from.x;
             next_door.y = from.y - 1;
             next_empty.x = next_door.x;
@@ -77,7 +75,7 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena
             from = next_empty;
             break;
         case 'S':
-            printf("at S %s\n", regex);
+            /* printf("at S %s\n", regex); */
             next_door.x = from.x;
             next_door.y = from.y + 1;
             next_empty.x = next_door.x;
@@ -88,7 +86,7 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena
             from = next_empty;
             break;
         case 'E':
-            printf("at E %s\n", regex);
+            /* printf("at E %s\n", regex); */
             next_door.x = from.x + 1;
             next_door.y = from.y;
             next_empty.x = next_door.x + 1;
@@ -99,7 +97,7 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena
             from = next_empty;
             break;
         case 'W':
-            printf("at W %s\n", regex);
+            /* printf("at W %s\n", regex); */
             next_door.x = from.x - 1;
             next_door.y = from.y;
             next_empty.x = next_door.x - 1;
@@ -110,26 +108,33 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Arena *arena
             from = next_empty;
             break;
         case '(':
-            printf("at ( %s\n", regex);
-            arrpush(starting_pos, from);
+            /* printf("at ( %s\n", regex); */
+            arrpush(*starting_pos, from);
             /* printf("from (%d, %d)\n", from.x, from.y); */
-            walk_regex(regex, from, tiles, arena);
+            walk_regex(regex, from, tiles, starting_pos);
+            return;
             break;
         case '|':
         {
-            Vec2 sp = arrlast(starting_pos);
-            printf("at | %s\n", regex);
-            walk_regex(regex, sp, tiles, arena);
+            Vec2 sp = arrlast(*starting_pos);
+            /* printf("at | %s\n", regex); */
+            walk_regex(regex, sp, tiles, starting_pos);
+            return;
             break;
         }
         case ')':
             /* from = prev_from; */
+            /* printf("at ) %s\n", regex); */
+            arrpop(*starting_pos);
             break;
         case '$':
             return;
         }
     }
 }
+// SW(NN|S)WW
+// V<(NN)WW
+// VW(S)WW
 
 static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos, Arena *arena)
 {
@@ -137,9 +142,12 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Vec2 *start_pos
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
+    Vec2 *starting_pos = NULL;
+
+    arrinit(starting_pos, arena);
     bhinit(tiles, arena);
 
-    walk_regex(regex, init_pos, &tiles, arena);
+    walk_regex(regex, init_pos, &tiles, &starting_pos);
 
     arrforeach(idx, tile, tiles)
     {
