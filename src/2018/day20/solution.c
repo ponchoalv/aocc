@@ -166,6 +166,7 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
     grid_size->x = maxx - minx;
     grid_size->y = maxy - miny;
 
+    /* printf("width: %d, height: %d\n", grid_size->x, grid_size->y); */
     for (y = 0; y <= grid_size->y; y++)
     {
         for (x = 0; x <= grid_size->x; x++)
@@ -205,7 +206,7 @@ static int solve_part1(FILE *file)
     Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
     int result = 0;
     char line[14031];
-    char grid[50 * 50] = {0};
+    char grid[200 * 200] = {0};
     Vec2 grid_size = {0};
 
     /* Remove this placeholder code and implement your solution */
