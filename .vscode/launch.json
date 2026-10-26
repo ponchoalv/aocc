@@ -5,37 +5,40 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug day24 with GSL",
-            "type": "cppdbg",
+            "type": "lldb",
             "request": "launch",
-            "program": "${fileDirname}/build/${fileBasenameNoExtension}_debug",
-            "args": [],
-            "stopAtEntry": false,
-            "cwd": "${fileDirname}",
-            "environment": [],
-            "externalConsole": false,
-            "MIMode": "lldb",
-            "preLaunchTask": "C/C++: clang build debug with GSL",
-            "setupCommands": [
-                {
-                    "description": "Enable pretty-printing for gdb",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                }
-            ]
+            "name": "Debug Advent of Code input",
+            "program": "${workspaceFolder}/build/${input:year}/day_${input:day}",
+            "args": [
+                "./src/${input:year}/day${input:day}/${input:puzzle_input}",
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "preLaunchTask": "nob_build"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "year",
+            "description": "Year of AoC",
+            "default": "2018",
+            "type": "promptString"
         },
         {
-            "name": "Debug current file",
-            "type": "cppdbg", 
-            "request": "launch",
-            "program": "${fileDirname}/build/${fileBasenameNoExtension}_debug",
-            "args": [],
-            "stopAtEntry": false,
-            "cwd": "${fileDirname}",
-            "environment": [],
-            "externalConsole": false,
-            "MIMode": "lldb",
-            "preLaunchTask": "C/C++: clang build debug with GSL"
+            "id": "day",
+            "default": "20",
+            "description": "Day of AoC",
+            "type": "promptString"
+        },
+        {
+            "id": "puzzle_input",
+            "default": "input.txt",
+            "description": "Puzzle input text",
+            "type": "pickString",
+            "options": [
+                "input.txt",
+                "example.txt"
+            ]
         }
-    ]
+    ],
 }

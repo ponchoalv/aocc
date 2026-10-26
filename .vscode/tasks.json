@@ -1,6 +1,6 @@
 {
     "version": "2.0.0",
-    "inputs":[
+    "inputs": [
         {
             "id": "year",
             "description": "Year of AoC",
@@ -29,6 +29,23 @@
             ],
             "group": {
                 "kind": "test",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "nob_build",
+            "type": "shell",
+            "command": "./nob",
+            "args": [
+                "build",
+                "${input:year}",
+                "${input:day}"
+            ],
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": {
+                "kind": "build",
                 "isDefault": true
             }
         },
