@@ -155,10 +155,14 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
 
     arrforeach(idx, tile, tiles)
     {
-        if (tile.key.x < minx) minx = tile.key.x;
-        if (tile.key.y < miny) miny = tile.key.y;
-        if (tile.key.x > maxx) maxx = tile.key.x;
-        if (tile.key.y > maxy) maxy = tile.key.y;
+        if (tile.key.x < minx)
+            minx = tile.key.x;
+        if (tile.key.y < miny)
+            miny = tile.key.y;
+        if (tile.key.x > maxx)
+            maxx = tile.key.x;
+        if (tile.key.y > maxy)
+            maxy = tile.key.y;
 
         /* printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value); */
     }
@@ -173,12 +177,15 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
         {
             Vec2 cur = {0};
             int idx = -1;
-            cur.x = x - grid_size->x/2;
-            cur.y = y - grid_size->y/2;
+            cur.x = x - grid_size->x / 2;
+            cur.y = y - grid_size->y / 2;
             idx = bhgeti(tiles, cur);
-            if (cur.x == 0 && cur.y == 0) grid[y * grid_size->x + x] = 'X';
-            else if (idx > -1) grid[y * grid_size->x + x] =  tiles[idx].value;
-            else grid[y * grid_size->x + x] = '#';
+            if (cur.x == 0 && cur.y == 0)
+                grid[y * grid_size->x + x] = 'X';
+            else if (idx > -1)
+                grid[y * grid_size->x + x] = tiles[idx].value;
+            else
+                grid[y * grid_size->x + x] = '#';
         }
         /* printf("\n"); */
     }
