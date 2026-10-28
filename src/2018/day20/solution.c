@@ -111,12 +111,14 @@ static void walk_regex(char *regex, Vec2 from, TileElement **tiles, Vec2 **start
             arrpush(*starting_pos, from);
             /* printf("from (%d, %d)\n", from.x, from.y); */
             walk_regex(regex, from, tiles, starting_pos);
+
             return;
             break;
         case '|': {
             Vec2 sp = arrlast(*starting_pos);
             /* printf("at | %s\n", regex); */
             walk_regex(regex, sp, tiles, starting_pos);
+
             return;
             break;
         }
