@@ -234,9 +234,6 @@ thread safe)
 #ifndef INCLUDE_PCH_DS_H_
 #define INCLUDE_PCH_DS_H_
 #include <assert.h>
-#include <ctype.h>
-#include <limits.h>
-#include <stddef.h>
 #include <string.h>
 
 #ifndef PCH_NO_SHORT_NAMES
