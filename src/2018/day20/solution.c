@@ -48,28 +48,32 @@ static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena);
 
-static void walk_regex(char *regex, Vec2 **from, TileElement **tiles)
+
+static size_t walk_regex(char *regex, Vec2 **from, TileElement **tiles)
 {
     Vec2 next_door = {0};
     Vec2 next_empty = {0};
     size_t idx = 0;
-    Vec2 cur_coord = {0};
+    Vec2 cur_from = {0};
 
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
     {
+        ++idx;
         switch (*regex++)
         {
         case '^':
             /* printf("at ^ %s\n", regex); */
-            bhput(*tiles, *from[0], '.');
+
+            bhput(*tiles, **from, '.');
             break;
         case 'N':
             /* printf("at N %s\n", regex); */
-            arrforeach(idx, cur_coord, *from)
+            arrforeach(idx, cur_from, *from)
             {
-                next_door.x = cur_coord.x;
-                next_door.y = cur_coord.y - 1;
+                next_door.x = cur_from.x;
+                next_door.y = cur_from.y - 1;
+
                 next_empty.x = next_door.x;
                 next_empty.y = next_door.y - 1;
 
@@ -80,10 +84,11 @@ static void walk_regex(char *regex, Vec2 **from, TileElement **tiles)
             break;
         case 'S':
             /* printf("at S %s\n", regex); */
-            arrforeach(idx, cur_coord, *from)
+            arrforeach(idx, cur_from, *from)
             {
-                next_door.x = cur_coord.x;
-                next_door.y = cur_coord.y + 1;
+                next_door.x = cur_from.x;
+                next_door.y = cur_from.y + 1;
+
                 next_empty.x = next_door.x;
                 next_empty.y = next_door.y + 1;
 
@@ -94,10 +99,12 @@ static void walk_regex(char *regex, Vec2 **from, TileElement **tiles)
             break;
         case 'E':
             /* printf("at E %s\n", regex); */
-            arrforeach(idx, cur_coord, *from)
+
+            arrforeach(idx, cur_from, *from)
             {
-                next_door.x = cur_coord.x + 1;
-                next_door.y = cur_coord.y;
+                next_door.x = cur_from.x + 1;
+                next_door.y = cur_from.y;
+
                 next_empty.x = next_door.x + 1;
                 next_empty.y = next_door.y;
 
@@ -108,10 +115,10 @@ static void walk_regex(char *regex, Vec2 **from, TileElement **tiles)
             break;
         case 'W':
             /* printf("at W %s\n", regex); */
-            arrforeach(idx, cur_coord, *from)
+            arrforeach(idx, cur_from, *from)
             {
-                next_door.x = cur_coord.x - 1;
-                next_door.y = cur_coord.y;
+                next_door.x = cur_from.x - 1;
+                next_door.y = cur_from.y;
                 next_empty.x = next_door.x - 1;
                 next_empty.y = next_door.y;
 
@@ -121,19 +128,31 @@ static void walk_regex(char *regex, Vec2 **from, TileElement **tiles)
             }
             break;
         case '(':
+            /* printf("at ( %s\n", regex); */
             arrpush(*from, arrlast(*from));
+            /* printf("from (%d, %d)\n", from.x, from.y); */
+            regex += walk_regex(regex, from, tiles);
+
             break;
-        case '|':
-            arrpush(*from, arrlast(*from));
+        case '|': {
+            if (arrlen(*starting_pos) > 0)
+            {
+                Vec2 sp = arrlast(*starting_pos);
+                walk_regex(regex, sp, tiles);
+            }
+            /* printf("at | %s\n", regex); */
+
             break;
         case ')':
-            arrpush(*from, arrlast(*from));
-            // arrpop(*from);
+            /* from = prev_from; */
+            /* printf("at ) %s\n", regex); */
+            if (arrlen(*starting_pos) > 0) arrpop(*starting_pos);
             break;
         case '$':
-            return;
+            return idx;
         }
     }
+    return  idx;
 }
 // SW(NN|S)WW
 // V<(NN)WW
@@ -145,19 +164,22 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
-    Vec2 *starting_pos = NULL;
+    Vec2 *from = NULL;
     int minx = INT_MAX;
     int miny = INT_MAX;
     int maxx = INT_MIN;
     int maxy = INT_MIN;
     int x = 0;
     int y = 0;
+    size_t regex_size = 0;
 
-    arrinit(starting_pos, arena);
+    arrinit(from, arena);
     bhinit(tiles, arena);
-    arrpush(starting_pos, init_pos);
+    arrpush(from, init_pos);
 
-    walk_regex(regex, &starting_pos, &tiles);
+    regex_size = walk_regex(regex, init_pos, &tiles);
+
+    printf("The walked tokens was %lu\n", regex_size);
 
     arrforeach(idx, tile, tiles)
     {
@@ -168,7 +190,7 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
         if (tile.key.x > maxx)
             maxx = tile.key.x;
         if (tile.key.y > maxy)
-            maxy = tile.key.y;
+
 
         /* printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value); */
     }
