@@ -50,51 +50,29 @@ typedef struct
 } AocResult;
 
 
-Vec2 up(Vec2 point)
+static const char KEYS[] = "NSWE";
+static const Vec2 DIRS[4] = {
+    {  0, -1 }, /* N (0) */
+    {  0,  1 }, /* S (1) */
+    { -1,  0 }, /* W (2) */
+    {  1,  0 }  /* E (3) */
+};
+
+int movement_to_int(char coord)
 {
-    Vec2 p = point;
-    p.y -= 1;
-    return p;
+    const char *p = strchr(KEYS, coord);
+    return (coord != '\0' && p != NULL) ? (int)(p - KEYS) : -1;
 }
 
-Vec2 down(Vec2 point)
+Vec2 move(Vec2 point, char coord)
 {
-    Vec2 p = point;
-    p.y += 1;
-    return p;
+    int idx = movement_to_int(coord);
+    if (idx >= 0) {
+        point.x += DIRS[idx].x;
+        point.y += DIRS[idx].y;
+    }
+    return point;
 }
-
-Vec2 left(Vec2 point)
-{
-    Vec2 p = point;
-    p.x -= 1;
-    return p;
-}
-
-Vec2 right(Vec2 point)
-{
-    Vec2 p = point;
-    p.x += 1;
-    return p;
-}
-
-// up 0
-// down 1
-// left 2
-// right 3
-
-static Vec2 (*move_to[4])(Vec2) = {up, down, left, right};
-
-int movement_to_int(const char coord)
-{
-    if (coord == 'N') return 0;
-    else if (coord == 'S') return 1;
-    else if (coord == 'W') return 2;
-    else if (coord == 'E') return 3;
-
-    return -1;
-}
-
 
 /* Function prototypes */
 static AocResult solve_day(FILE *file);
@@ -124,11 +102,9 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         case ')':
             current = arrpop(*stack);
             break;
-        case '$':
-            return;
         default:
             next_distance = bhget(*tiles, current) + 1;
-            current = move_to[movement_to_int(*regex)](current);
+            current = move(current, *regex);
             idx = bhgeti(*tiles, current);
             if(idx >= 0) {
                 int dist_next_door = (*tiles)[idx].value;
