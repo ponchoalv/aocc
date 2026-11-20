@@ -40,7 +40,7 @@ typedef struct
 typedef struct
 {
     Vec2 key;
-    char value;
+    int value;
 } TileElement;
 
 
@@ -76,13 +76,14 @@ Vec2 right(Vec2 point)
 static int solve_part1(FILE *file);
 static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
-static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena);
+static int get_doors_further(char *regex, Arena *arena);
 static void walk_regex(char *regex, Vec2 **from, TileElement **tiles);
 
 static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
 {
     Vec2 current = {0};
-    Vec2 next_door = {0};
+    int next_distance = 0;
+    int idx = 0;
 
     current = arrpop(*stack);
     // esto lo tengo que cambiar por un BSF me parece.
@@ -91,35 +92,51 @@ static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
         switch (*regex++)
         {
         case '^':
-            /* printf("at ^ %s\n", regex); */
-
-            bhput(*tiles, current, 'X');
+            bhput(*tiles, current, 0);
             break;
         case 'N':
-            /* printf("at N %s\n", regex); */
-            next_door = up(current);
-            current = up(next_door);
-            bhput(*tiles, next_door, '-');
-            bhput(*tiles, current, '.');
+            next_distance = bhget(*tiles, current) + 1;
+            current = up(current);
+            idx = bhgeti(*tiles, current);
+            if(idx >= 0) {
+                int dist_next_door = (*tiles)[idx].value;
+                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+            } else {
+                bhput(*tiles, current, next_distance);
+            }
             break;
         case 'S':
-            /* printf("at S %s\n", regex); */
-            next_door = down(current);
-            current = down(next_door);
-            bhput(*tiles, next_door, '-');
-            bhput(*tiles, current, '.');
+            next_distance = bhget(*tiles, current) + 1;
+            current = down(current);
+            idx = bhgeti(*tiles, current);
+            if(idx >= 0) {
+                int dist_next_door = (*tiles)[idx].value;
+                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+            } else {
+                bhput(*tiles, current, next_distance);
+            }
             break;
         case 'E':
-            next_door = right(current);
-            current = right(next_door);
-            bhput(*tiles, next_door, '|');
-            bhput(*tiles, current, '.');
+            next_distance = bhget(*tiles, current) + 1;
+            current = right(current);
+            idx = bhgeti(*tiles, current);
+            if(idx >= 0) {
+                int dist_next_door = (*tiles)[idx].value;
+                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+            } else {
+                bhput(*tiles, current, next_distance);
+            }
             break;
         case 'W':
-            next_door = left(current);
-            current = left(next_door);
-            bhput(*tiles, next_door, '|');
-            bhput(*tiles, current, '.');
+            next_distance = bhget(*tiles, current) + 1;
+            current = left(current);
+            idx = bhgeti(*tiles, current);
+            if(idx >= 0) {
+                int dist_next_door = (*tiles)[idx].value;
+                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+            } else {
+                bhput(*tiles, current, next_distance);
+            }
             break;
         case '(':
             arrpush(*stack, current);
@@ -140,20 +157,14 @@ static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
 // V<(NN)WW
 // VW(S)WW
 
-static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
+static int get_doors_further(char *regex, Arena *arena)
 {
     TileElement *tiles = NULL;
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
     Vec2 *stack = NULL;
-    int minx = INT_MAX;
-    int miny = INT_MAX;
-    int maxx = INT_MIN;
-    int maxy = INT_MIN;
-    int x = 0;
-    int y = 0;
-    size_t regex_size = 0;
+    int result = 0;
 
     arrinit(stack, arena);
     bhinit(tiles, arena);
@@ -161,70 +172,36 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
 
     walk_regex(regex, &stack, &tiles);
 
-    printf("The walked tokens was %lu\n", regex_size);
+    arrforeach(idx, tile, tiles)
+    {
+        if (tile.value > result) result = tile.value;
+    }
+
+    return result;
+}
+
+
+static int get_rooms_more_than_1000(char *regex, Arena *arena)
+{
+    TileElement *tiles = NULL;
+    TileElement tile = {0};
+    size_t idx = 0;
+    Vec2 init_pos = {0, 0};
+    Vec2 *stack = NULL;
+    int result = 0;
+
+    arrinit(stack, arena);
+    bhinit(tiles, arena);
+    arrpush(stack, init_pos);
+
+    walk_regex(regex, &stack, &tiles);
 
     arrforeach(idx, tile, tiles)
     {
-        if (tile.key.x <= minx)
-            minx = tile.key.x;
-        if (tile.key.y <= miny)
-            miny = tile.key.y;
-        if (tile.key.x >= maxx)
-            maxx = tile.key.x;
-        if (tile.key.y >= maxy)
-            maxy = tile.key.y;
-
-
-         // printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value);
+        if (tile.value >= 1000) result++;
     }
 
-    grid_size->x = maxx + 1 - minx;
-    grid_size->y = maxy + 1 - miny;
-
-    // grid_size->x = grid_size->x % 2 == 0 ? grid_size->x + 3 : grid_size->x;
-    // grid_size->y = grid_size->y % 2 == 0 ? grid_size->y + 3 : grid_size->y;
-
-    /* printf("width: %d, height: %d\n", grid_size->x, grid_size->y); */
-    for (y = 0; y < grid_size->y; y++)
-    {
-        for (x = 0; x < grid_size->x; x++)
-        {
-            Vec2 cur = {0};
-            int idx = - 1;
-            cur.x = x + minx;
-            cur.y = y + miny;
-            idx = bhgeti(tiles, cur);
-            if (idx > -1)
-                grid[y * grid_size->x + x] = tiles[idx].value;
-            else
-                grid[y * grid_size->x + x] = '#';
-        }
-        /* printf("\n"); */
-    }
-
-    printf("the width is %d and height %d\n", grid_size->x, grid_size->y);
-
-    for (y = -1; y <= grid_size->y; y++)
-    {
-        for (x = -1; x <= grid_size->x; x++)
-        {
-            if (y == -1 || y == grid_size->y) {
-                printf("#");
-                continue;
-            }
-            if(x == -1 || x == grid_size->x) {
-                printf("#");
-                continue;
-            }
-            printf("%c", grid[y * grid_size->x + x]);
-        }
-        printf("\n");
-    }
-    printf("%s\n", regex);
-    // create map of Vec2 (key) char Value
-    // Add all doors (- or |) and empty . positions with negative / positive values (relative to the starting position)
-    // we will need to normalise later to print it / render ir in a grid (if we need a grid at all)
-    // I guess due the groups and branching this should be done with recursion
+    return result;
 }
 
 /* Part 1 implementation */
@@ -233,36 +210,35 @@ static int solve_part1(FILE *file)
     Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
     int result = 0;
     char line[14031];
-    char grid[200 * 200] = {0};
-    Vec2 grid_size = {0};
 
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        // printf("input:\n%s\n", line);
-        build_grid(grid, line, &grid_size, &arena);
-        result++;
+        result = get_doors_further(line, &arena);
+        break;
     }
 
     arena_destroy(&arena);
+    // Your puzzle answer was 4239.
     return result;
 }
 
 /* Part 2 implementation */
 static int solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+   Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
     int result = 0;
     char line[14031];
 
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        /* TODO: Process each line */
-        result++;
+        result = get_rooms_more_than_1000(line, &arena);
+        break;
     }
 
     arena_destroy(&arena);
+    // Your puzzle answer was 8205.
     return result;
 }
 
