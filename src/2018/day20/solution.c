@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -42,117 +43,98 @@ typedef struct
     char value;
 } TileElement;
 
+
+Vec2 up(Vec2 point)
+{
+    Vec2 p = point;
+    p.y -= 1;
+    return p;
+}
+
+Vec2 down(Vec2 point)
+{
+    Vec2 p = point;
+    p.y += 1;
+    return p;
+}
+
+Vec2 left(Vec2 point)
+{
+    Vec2 p = point;
+    p.x -= 1;
+    return p;
+}
+
+Vec2 right(Vec2 point)
+{
+    Vec2 p = point;
+    p.x += 1;
+    return p;
+}
+
 /* Function prototypes */
 static int solve_part1(FILE *file);
 static int solve_part2(FILE *file);
 static void print_solution(int part1_result, int part2_result, double time_ms);
 static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena);
+static void walk_regex(char *regex, Vec2 **from, TileElement **tiles);
 
-
-static size_t walk_regex(char *regex, Vec2 **from, TileElement **tiles)
+static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
 {
+    Vec2 current = {0};
     Vec2 next_door = {0};
-    Vec2 next_empty = {0};
-    size_t idx = 0;
-    Vec2 cur_from = {0};
 
+    current = arrpop(*stack);
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
     {
-        ++idx;
         switch (*regex++)
         {
         case '^':
             /* printf("at ^ %s\n", regex); */
 
-            bhput(*tiles, **from, '.');
+            bhput(*tiles, current, 'X');
             break;
         case 'N':
             /* printf("at N %s\n", regex); */
-            arrforeach(idx, cur_from, *from)
-            {
-                next_door.x = cur_from.x;
-                next_door.y = cur_from.y - 1;
-
-                next_empty.x = next_door.x;
-                next_empty.y = next_door.y - 1;
-
-                bhput(*tiles, next_door, '-');
-                bhput(*tiles, next_empty, '.');
-                (*from)[idx] = next_empty;
-            }
+            next_door = up(current);
+            current = up(next_door);
+            bhput(*tiles, next_door, '-');
+            bhput(*tiles, current, '.');
             break;
         case 'S':
             /* printf("at S %s\n", regex); */
-            arrforeach(idx, cur_from, *from)
-            {
-                next_door.x = cur_from.x;
-                next_door.y = cur_from.y + 1;
-
-                next_empty.x = next_door.x;
-                next_empty.y = next_door.y + 1;
-
-                bhput(*tiles, next_door, '-');
-                bhput(*tiles, next_empty, '.');
-                (*from)[idx] = next_empty;
-            }
+            next_door = down(current);
+            current = down(next_door);
+            bhput(*tiles, next_door, '-');
+            bhput(*tiles, current, '.');
             break;
         case 'E':
-            /* printf("at E %s\n", regex); */
-
-            arrforeach(idx, cur_from, *from)
-            {
-                next_door.x = cur_from.x + 1;
-                next_door.y = cur_from.y;
-
-                next_empty.x = next_door.x + 1;
-                next_empty.y = next_door.y;
-
-                bhput(*tiles, next_door, '|');
-                bhput(*tiles, next_empty, '.');
-                (*from)[idx] = next_empty;
-            }
+            next_door = right(current);
+            current = right(next_door);
+            bhput(*tiles, next_door, '|');
+            bhput(*tiles, current, '.');
             break;
         case 'W':
-            /* printf("at W %s\n", regex); */
-            arrforeach(idx, cur_from, *from)
-            {
-                next_door.x = cur_from.x - 1;
-                next_door.y = cur_from.y;
-                next_empty.x = next_door.x - 1;
-                next_empty.y = next_door.y;
-
-                bhput(*tiles, next_door, '|');
-                bhput(*tiles, next_empty, '.');
-                (*from)[idx] = next_empty;
-            }
+            next_door = left(current);
+            current = left(next_door);
+            bhput(*tiles, next_door, '|');
+            bhput(*tiles, current, '.');
             break;
         case '(':
-            /* printf("at ( %s\n", regex); */
-            arrpush(*from, arrlast(*from));
-            /* printf("from (%d, %d)\n", from.x, from.y); */
-            regex += walk_regex(regex, from, tiles);
-
+            arrpush(*stack, current);
             break;
         case '|': {
-            if (arrlen(*starting_pos) > 0)
-            {
-                Vec2 sp = arrlast(*starting_pos);
-                walk_regex(regex, sp, tiles);
-            }
-            /* printf("at | %s\n", regex); */
-
+            current = arrlast(*stack);
             break;
         case ')':
-            /* from = prev_from; */
-            /* printf("at ) %s\n", regex); */
-            if (arrlen(*starting_pos) > 0) arrpop(*starting_pos);
+            current = arrpop(*stack);
             break;
         case '$':
-            return idx;
+            return;
+            }
         }
     }
-    return  idx;
 }
 // SW(NN|S)WW
 // V<(NN)WW
@@ -164,7 +146,7 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
-    Vec2 *from = NULL;
+    Vec2 *stack = NULL;
     int minx = INT_MAX;
     int miny = INT_MAX;
     int maxx = INT_MIN;
@@ -173,44 +155,46 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
     int y = 0;
     size_t regex_size = 0;
 
-    arrinit(from, arena);
+    arrinit(stack, arena);
     bhinit(tiles, arena);
-    arrpush(from, init_pos);
+    arrpush(stack, init_pos);
 
-    regex_size = walk_regex(regex, init_pos, &tiles);
+    walk_regex(regex, &stack, &tiles);
 
     printf("The walked tokens was %lu\n", regex_size);
 
     arrforeach(idx, tile, tiles)
     {
-        if (tile.key.x < minx)
+        if (tile.key.x <= minx)
             minx = tile.key.x;
-        if (tile.key.y < miny)
+        if (tile.key.y <= miny)
             miny = tile.key.y;
-        if (tile.key.x > maxx)
+        if (tile.key.x >= maxx)
             maxx = tile.key.x;
-        if (tile.key.y > maxy)
+        if (tile.key.y >= maxy)
+            maxy = tile.key.y;
 
 
-        /* printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value); */
+         // printf("(%d, %d) -> %c \n", tile.key.x, tile.key.y, tile.value);
     }
 
-    grid_size->x = maxx - minx;
-    grid_size->y = maxy - miny;
+    grid_size->x = maxx + 1 - minx;
+    grid_size->y = maxy + 1 - miny;
+
+    // grid_size->x = grid_size->x % 2 == 0 ? grid_size->x + 3 : grid_size->x;
+    // grid_size->y = grid_size->y % 2 == 0 ? grid_size->y + 3 : grid_size->y;
 
     /* printf("width: %d, height: %d\n", grid_size->x, grid_size->y); */
-    for (y = 0; y <= grid_size->y; y++)
+    for (y = 0; y < grid_size->y; y++)
     {
-        for (x = 0; x <= grid_size->x; x++)
+        for (x = 0; x < grid_size->x; x++)
         {
             Vec2 cur = {0};
-            int idx = -1;
-            cur.x = x - grid_size->x / 2;
-            cur.y = y - grid_size->y / 2;
+            int idx = - 1;
+            cur.x = x + minx;
+            cur.y = y + miny;
             idx = bhgeti(tiles, cur);
-            if (cur.x == 0 && cur.y == 0)
-                grid[y * grid_size->x + x] = 'X';
-            else if (idx > -1)
+            if (idx > -1)
                 grid[y * grid_size->x + x] = tiles[idx].value;
             else
                 grid[y * grid_size->x + x] = '#';
@@ -220,10 +204,18 @@ static void build_grid(char *grid, char *regex, Vec2 *grid_size, Arena *arena)
 
     printf("the width is %d and height %d\n", grid_size->x, grid_size->y);
 
-    for (y = 1; y <= grid_size->y; y++)
+    for (y = -1; y <= grid_size->y; y++)
     {
-        for (x = 1; x <= grid_size->x; x++)
+        for (x = -1; x <= grid_size->x; x++)
         {
+            if (y == -1 || y == grid_size->y) {
+                printf("#");
+                continue;
+            }
+            if(x == -1 || x == grid_size->x) {
+                printf("#");
+                continue;
+            }
             printf("%c", grid[y * grid_size->x + x]);
         }
         printf("\n");
