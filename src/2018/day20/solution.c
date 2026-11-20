@@ -102,6 +102,7 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         case ')':
             current = arrpop(*stack);
             break;
+        // NSWE
         default:
             next_distance = bhget(*tiles, current) + 1;
             current = move(current, *regex);
@@ -117,9 +118,6 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         ++regex;
     }
 }
-// SW(NN|S)WW
-// V<(NN)WW
-// VW(S)WW
 
 static AocResult get_result(char *regex, Arena *arena)
 {
