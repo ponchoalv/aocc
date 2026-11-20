@@ -43,6 +43,12 @@ typedef struct
     int value;
 } TileElement;
 
+typedef struct
+{
+    int part1;
+    int part2;
+} AocResult;
+
 
 Vec2 up(Vec2 point)
 {
@@ -72,14 +78,29 @@ Vec2 right(Vec2 point)
     return p;
 }
 
-/* Function prototypes */
-static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
-static int get_doors_further(char *regex, Arena *arena);
-static void walk_regex(char *regex, Vec2 **from, TileElement **tiles);
+// up 0
+// down 1
+// left 2
+// right 3
 
-static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
+static Vec2 (*move_to[4])(Vec2) = {up, down, left, right};
+
+int movement_to_int(const char coord)
+{
+    if (coord == 'N') return 0;
+    else if (coord == 'S') return 1;
+    else if (coord == 'W') return 2;
+    else if (coord == 'E') return 3;
+
+    return -1;
+}
+
+
+/* Function prototypes */
+static AocResult solve_day(FILE *file);
+static void print_solution(int part1_result, int part2_result, double time_ms);
+
+static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles)
 {
     Vec2 current = {0};
     int next_distance = 0;
@@ -89,59 +110,15 @@ static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
     // esto lo tengo que cambiar por un BSF me parece.
     while (*regex != '$')
     {
-        switch (*regex++)
+        switch (*regex)
         {
         case '^':
             bhput(*tiles, current, 0);
             break;
-        case 'N':
-            next_distance = bhget(*tiles, current) + 1;
-            current = up(current);
-            idx = bhgeti(*tiles, current);
-            if(idx >= 0) {
-                int dist_next_door = (*tiles)[idx].value;
-                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
-            } else {
-                bhput(*tiles, current, next_distance);
-            }
-            break;
-        case 'S':
-            next_distance = bhget(*tiles, current) + 1;
-            current = down(current);
-            idx = bhgeti(*tiles, current);
-            if(idx >= 0) {
-                int dist_next_door = (*tiles)[idx].value;
-                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
-            } else {
-                bhput(*tiles, current, next_distance);
-            }
-            break;
-        case 'E':
-            next_distance = bhget(*tiles, current) + 1;
-            current = right(current);
-            idx = bhgeti(*tiles, current);
-            if(idx >= 0) {
-                int dist_next_door = (*tiles)[idx].value;
-                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
-            } else {
-                bhput(*tiles, current, next_distance);
-            }
-            break;
-        case 'W':
-            next_distance = bhget(*tiles, current) + 1;
-            current = left(current);
-            idx = bhgeti(*tiles, current);
-            if(idx >= 0) {
-                int dist_next_door = (*tiles)[idx].value;
-                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
-            } else {
-                bhput(*tiles, current, next_distance);
-            }
-            break;
         case '(':
             arrpush(*stack, current);
             break;
-        case '|': {
+        case '|':
             current = arrlast(*stack);
             break;
         case ')':
@@ -149,96 +126,62 @@ static void walk_regex(char *regex, Vec2 **stack, TileElement **tiles)
             break;
         case '$':
             return;
+        default:
+            next_distance = bhget(*tiles, current) + 1;
+            current = move_to[movement_to_int(*regex)](current);
+            idx = bhgeti(*tiles, current);
+            if(idx >= 0) {
+                int dist_next_door = (*tiles)[idx].value;
+                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+            } else {
+                bhput(*tiles, current, next_distance);
             }
+            break;
         }
+        ++regex;
     }
 }
 // SW(NN|S)WW
 // V<(NN)WW
 // VW(S)WW
 
-static int get_doors_further(char *regex, Arena *arena)
+static AocResult get_result(char *regex, Arena *arena)
 {
     TileElement *tiles = NULL;
     TileElement tile = {0};
     size_t idx = 0;
     Vec2 init_pos = {0, 0};
     Vec2 *stack = NULL;
-    int result = 0;
+    AocResult result = {0};
 
     arrinit(stack, arena);
     bhinit(tiles, arena);
     arrpush(stack, init_pos);
 
-    walk_regex(regex, &stack, &tiles);
+    build_grid_from_regex(regex, &stack, &tiles);
 
     arrforeach(idx, tile, tiles)
     {
-        if (tile.value > result) result = tile.value;
-    }
-
-    return result;
-}
-
-
-static int get_rooms_more_than_1000(char *regex, Arena *arena)
-{
-    TileElement *tiles = NULL;
-    TileElement tile = {0};
-    size_t idx = 0;
-    Vec2 init_pos = {0, 0};
-    Vec2 *stack = NULL;
-    int result = 0;
-
-    arrinit(stack, arena);
-    bhinit(tiles, arena);
-    arrpush(stack, init_pos);
-
-    walk_regex(regex, &stack, &tiles);
-
-    arrforeach(idx, tile, tiles)
-    {
-        if (tile.value >= 1000) result++;
+        if(tile.value > result.part1) result.part1 = tile.value;
+        if(tile.value >= 1000) result.part2++;
     }
 
     return result;
 }
 
 /* Part 1 implementation */
-static int solve_part1(FILE *file)
+static AocResult solve_day(FILE *file)
 {
     Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
-    int result = 0;
+    AocResult result = {0};
     char line[14031];
 
     /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
-    {
-        result = get_doors_further(line, &arena);
-        break;
-    }
-
+    fgets(line, sizeof(line), file);
+    result = get_result(line, &arena);
+    
     arena_destroy(&arena);
     // Your puzzle answer was 4239.
-    return result;
-}
-
-/* Part 2 implementation */
-static int solve_part2(FILE *file)
-{
-   Arena arena = arena_create(mega_byte * 8); /* 1MB arena */
-    int result = 0;
-    char line[14031];
-
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
-    {
-        result = get_rooms_more_than_1000(line, &arena);
-        break;
-    }
-
-    arena_destroy(&arena);
-    // Your puzzle answer was 8205.
     return result;
 }
 
@@ -259,6 +202,7 @@ int main(int argc, char **argv)
     FILE *file;
     double time_spent;
     int part1_result, part2_result;
+    AocResult day = {0};
 
 #if defined(_WIN32)
     LARGE_INTEGER frequency, start, end;
@@ -291,14 +235,12 @@ int main(int argc, char **argv)
 #else
     gettimeofday(&start, NULL);
 #endif
+    day = solve_day(file);
 
-    part1_result = solve_part1(file);
-
-    /* Reset file pointer for part 2 */
-    rewind(file);
+    part1_result = day.part1;
 
     /* Solve part 2 */
-    part2_result = solve_part2(file);
+    part2_result = day.part2;
 
 #if defined(_WIN32)
     QueryPerformanceCounter(&end);
