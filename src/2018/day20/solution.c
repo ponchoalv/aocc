@@ -95,11 +95,18 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         // NSWE
         default:
             next_distance = bhget(*tiles, current) + 1;
-            current = move_to[movement_to_int(*regex)](current);
+            idx = movement_to_int(*regex);
+            if (idx < 0) {
+                fprintf(stderr, "invalid coordinate, expected 'NSWE' but got %c", *regex);
+                exit(1);
+            }
+            
+            current = move_to[idx](current);
+            
             idx = bhgeti(*tiles, current);
             if(idx >= 0) {
-                int dist_next_door = (*tiles)[idx].value;
-                bhput(*tiles, current, next_distance < dist_next_door ? next_distance : dist_next_door);
+                int *dist_next_door = &(*tiles)[idx].value;
+                *dist_next_door = next_distance < *dist_next_door ? next_distance : *dist_next_door;
             } else {
                 bhput(*tiles, current, next_distance);
             }
