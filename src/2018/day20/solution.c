@@ -50,28 +50,18 @@ typedef struct
 } AocResult;
 
 
-static const char KEYS[] = "NSWE";
-static const Vec2 DIRS[4] = {
-    {  0, -1 }, /* N (0) */
-    {  0,  1 }, /* S (1) */
-    { -1,  0 }, /* W (2) */
-    {  1,  0 }  /* E (3) */
-};
+static Vec2 up(Vec2 p) { p.y -= 1; return p; }
+static Vec2 down(Vec2 p){ p.y += 1; return p; }
+static Vec2 left(Vec2 p) { p.x -= 1; return p; }
+static Vec2 right(Vec2 p) { p.x += 1; return p; }
 
-int movement_to_int(char coord)
-{
-    const char *p = strchr(KEYS, coord);
-    return (coord != '\0' && p != NULL) ? (int)(p - KEYS) : -1;
-}
+static Vec2 (*move_to[4])(Vec2) = {&up, &down, &left, &right};
 
-Vec2 move(Vec2 point, char coord)
+int movement_to_int(const char coord)
 {
-    int idx = movement_to_int(coord);
-    if (idx >= 0) {
-        point.x += DIRS[idx].x;
-        point.y += DIRS[idx].y;
-    }
-    return point;
+    static const char *coords = "NSWE";
+    const char *pos = strchr(coords, coord);
+    return (pos != NULL) ? (int)(pos - coords) : -1;
 }
 
 /* Function prototypes */
@@ -105,7 +95,7 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         // NSWE
         default:
             next_distance = bhget(*tiles, current) + 1;
-            current = move(current, *regex);
+            current = move_to[movement_to_int(*regex)](current);
             idx = bhgeti(*tiles, current);
             if(idx >= 0) {
                 int dist_next_door = (*tiles)[idx].value;
