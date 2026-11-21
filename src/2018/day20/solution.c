@@ -57,11 +57,17 @@ static Vec2 right(Vec2 p) { p.x += 1; return p; }
 
 static Vec2 (*move_to[4])(Vec2) = {&up, &down, &left, &right};
 
-int movement_to_int(const char coord)
+int get_move_idx(const char coord)
 {
-    static const char *coords = "NSWE";
-    const char *pos = strchr(coords, coord);
-    return (pos != NULL) ? (int)(pos - coords) : -1;
+    const char *coords = "NSWE";
+    int idx = 0;
+    do {
+      if (*coords == coord) {
+        return idx;
+      };
+        idx++;
+    } while(*++coords);
+    return -1;
 }
 
 /* Function prototypes */
@@ -95,9 +101,9 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
         // NSWE
         default:
             next_distance = bhget(*tiles, current) + 1;
-            idx = movement_to_int(*regex);
+            idx = get_move_idx(*regex);
             if (idx < 0) {
-                fprintf(stderr, "invalid coordinate, expected 'NSWE' but got %c", *regex);
+                fprintf(stderr, "invalid coordinate, expected one of 'NSWE' but got '%c'\n", *regex);
                 exit(1);
             }
             
