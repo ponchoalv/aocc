@@ -57,16 +57,27 @@ static Vec2 right(Vec2 p) { p.x += 1; return p; }
 
 static Vec2 (*move_to[4])(Vec2) = {&up, &down, &left, &right};
 
+// int get_move_idx(const char coord)
+// {
+//     const char *coords = "NSWE";
+//     int idx = 0;
+//     do {
+//       if (*coords == coord) {
+//         return idx;
+//       };
+//         idx++;
+//     } while(*++coords);
+//     return -1;
+// }
+
 int get_move_idx(const char coord)
 {
-    const char *coords = "NSWE";
-    int idx = 0;
-    do {
-      if (*coords == coord) {
-        return idx;
-      };
-        idx++;
-    } while(*++coords);
+    switch(coord) {
+    case 'N': return 0;
+    case 'S': return 1;
+    case 'W': return 2;
+    case 'E': return 3;
+    }
     return -1;
 }
 
