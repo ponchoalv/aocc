@@ -139,9 +139,10 @@ static int solve_part2(FILE *file)
         size_t idx = 0;
         Cache *seen = NULL;
         long current = 0;
+        size_t len = arrlen(program);
         bhinit(seen, &arena);
 
-        for (idx = state[ip]; idx < arrlen(program); idx = state[ip] + 1)
+        for (idx = state[ip]; idx < len; idx = state[ip] + 1)
         {
             state[ip] = idx;
             program[idx].fn(state, program[idx].r1, program[idx].r2, program[idx].r3);
@@ -159,7 +160,7 @@ static int solve_part2(FILE *file)
                 }
             }
         }
-        printf("len %lu\n", mlen(seen));
+        // printf("len %lu\n", mlen(seen));
     }
 
     arena_destroy(&arena);
