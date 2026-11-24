@@ -70,6 +70,8 @@ static Vec2 (*move_to[4])(Vec2) = {&up, &down, &left, &right};
 //     return -1;
 // }
 
+// if we compile with -O2 or -O3 it should be the same as this switch
+// in this case I prefer the switch, I just feel is more readable.
 int get_move_idx(const char coord)
 {
     switch(coord) {
@@ -77,8 +79,8 @@ int get_move_idx(const char coord)
     case 'S': return 1;
     case 'W': return 2;
     case 'E': return 3;
+    default: return -1;
     }
-    return -1;
 }
 
 /* Function prototypes */
@@ -117,9 +119,9 @@ static void build_grid_from_regex(char *regex, Vec2 **stack, TileElement **tiles
                 fprintf(stderr, "invalid coordinate, expected one of 'NSWE' but got '%c'\n", *regex);
                 exit(1);
             }
-            
+
             current = move_to[idx](current);
-            
+
             idx = bhgeti(*tiles, current);
             if(idx >= 0) {
                 int *dist_next_door = &(*tiles)[idx].value;
@@ -167,7 +169,7 @@ static AocResult solve_day(FILE *file)
     /* Remove this placeholder code and implement your solution */
     fgets(line, sizeof(line), file);
     result = get_result(line, &arena);
-    
+
     arena_destroy(&arena);
     // Your puzzle answer was 4239.
     return result;
