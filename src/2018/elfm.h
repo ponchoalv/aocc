@@ -125,9 +125,9 @@ typedef struct
 } FnTable;
 
 const FnTable INSTRUCTION_TABLE[TOTAL_INSTRUCTIONS] = {
-    {"addr", &addr}, {"addi", &addi}, {"mulr", &mulr}, {"muli", &muli}, {"banr", &banr}, {"bani", &bani},
-    {"borr", &borr}, {"bori", &bori}, {"setr", &setr}, {"seti", &seti}, {"gtir", &gtir}, {"gtri", &gtri},
-    {"gtrr", &gtrr}, {"eqir", &eqir}, {"eqri", &eqri}, {"eqrr", &eqrr}};
+    {"addr", addr}, {"addi", addi}, {"mulr", mulr}, {"muli", muli}, {"banr", banr}, {"bani", bani},
+    {"borr", borr}, {"bori", bori}, {"setr", setr}, {"seti", seti}, {"gtir", gtir}, {"gtri", gtri},
+    {"gtrr", gtrr}, {"eqir", eqir}, {"eqri", eqri}, {"eqrr", eqrr}};
 
 Operation str_to_fn(char *fn_name)
 {
