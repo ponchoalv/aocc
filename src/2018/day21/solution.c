@@ -164,7 +164,7 @@ static int solve_part2(FILE *file)
     }
 
     arena_destroy(&arena);
-    // 12284643 to low
+    // 12284643
     return result;
 }
 

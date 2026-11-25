@@ -142,7 +142,6 @@ Operation str_to_fn(char *fn_name)
     return NULL;
 }
 
-/* Problem-specific data structures */
 typedef struct
 {
     Operation fn;
