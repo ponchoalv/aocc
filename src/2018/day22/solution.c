@@ -3,6 +3,8 @@
  * Keep this file C89 compatible!
  */
 
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,15 +23,19 @@
 #define OPEN_FILE(file_ptr, filename, mode) (((file_ptr) = fopen((filename), (mode))) != NULL)
 #endif
 
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
+// #define ARENA_IMPLEMENTATION
+// #include "arena.h"
 
-#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
-#define PCH_FREE(A, P) ((void)0)
+// #define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
+// #define PCH_FREE(A, P) ((void)0)
 
+
+#define PCH_ARENA_IMPLEMENTATION
 #define PCH_DS_IMPLEMENTATION
+#define PCH_DS_USE_ARENA
 #include "pch_ds.h"
 
+/* Problem-specific data structures */
 typedef enum
 {
     ROKY = 0,
@@ -43,18 +49,30 @@ typedef struct
     int y;
 } Vec2;
 
-/* Problem-specific data structures */
+enum Tools
+{
+    OPT_INVALID = 0,
+    OPT_NEITHER = 1u << 0, // 0b001
+    OPT_TORCH = 1u << 1,   // 0b010
+    OPT_CLIMBING = 1u << 2 // 0b100
+};
+
 typedef struct
 {
     Vec2 coord;
-    long geologic_index;
     long erosion_level;
     RegionType type;
+    uint8_t tools;
 } Tile;
 
-static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map)
+typedef struct
 {
-    int width = target.x + 1;
+    Vec2 key;
+    int cost;
+} Node;
+
+static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map, int width, int height)
+{
     int x = 0;
     int y = 0;
     long geologic_index;
@@ -71,9 +89,9 @@ static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map)
     // Otherwise, the region's geologic index is the result of multiplying the erosion levels of the regions at X-1,Y
     // and X,Y-1. A region's erosion level is its geologic index plus the cave system's depth, all modulo 20183. Then:
 
-    for (y = 0; y <= target.y; ++y)
+    for (y = 0; y < height; ++y)
     {
-        for (x = 0; x <= target.x; ++x)
+        for (x = 0; x < width; ++x)
         {
             if ((x == 0 && y == 0) || (x == target.x && y == target.y))
             {
@@ -96,7 +114,6 @@ static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map)
 
             current.coord.x = x;
             current.coord.y = y;
-            current.geologic_index = geologic_index;
             current.erosion_level = (geologic_index + cave_depth) % 20183;
             current.type = current.erosion_level % 3;
 
@@ -107,11 +124,14 @@ static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map)
             switch (current.type)
             {
             case ROKY:
+                current.tools = OPT_CLIMBING | OPT_TORCH;
                 break;
             case WET:
+                current.tools = OPT_CLIMBING | OPT_NEITHER;
                 wet_count += 1;
                 break;
             case NARROW:
+                current.tools = OPT_TORCH | OPT_NEITHER;
                 narrow_count += 2;
                 break;
             }
@@ -159,7 +179,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static long solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    PchArena arena = {0};
     long result = 0;
     char line[50];
     long cave_depth = 0;
@@ -181,9 +201,9 @@ static long solve_part1(FILE *file)
         }
     }
 
-    result = parse_cave_and_risk(target, cave_depth, &map);
+    result = parse_cave_and_risk(target, cave_depth, &map, target.x + 1, target.y + 1);
 
-    arena_destroy(&arena);
+    pch_arena_destroy(&arena);
 
     // 11843
     return result;
@@ -192,20 +212,35 @@ static long solve_part1(FILE *file)
 /* Part 2 implementation */
 static int solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
-    int result = 0;
-    char line[256];
+    PchArena arena = {0};
+    long result = 0;
+    char line[50];
+    long cave_depth = 0;
+    Vec2 target = {0};
+    Tile *map = NULL;
+    uint8_t tool = OPT_TORCH;
+    (void)tool;
 
-    /* TODO: Implement part 2 solution here */
+    arrinit(map, &arena);
 
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        /* TODO: Process each line */
-        result++;
+        if (sscanf(line, "depth: %ld", &cave_depth) == 1)
+        {
+            printf("cave depth %ld\n", cave_depth);
+        }
+        else if (sscanf(line, "target: %d,%d", &target.x, &target.y) == 2)
+        {
+            printf("target at (%d, %d)\n", target.x, target.y);
+        }
     }
 
-    arena_destroy(&arena);
+    parse_cave_and_risk(target, cave_depth, &map, target.x * 7, target.y * 7);
+
+    pch_arena_destroy(&arena);
+
+    // 11843
     return result;
 }
 
