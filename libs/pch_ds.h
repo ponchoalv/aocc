@@ -487,7 +487,8 @@ typedef struct
     } meta;
 } pch_ds_hdr;
 
-struct pch_ds_alloc_alignment {
+struct pch_ds_alloc_alignment
+{
     char padding;
     pch_ds_hdr header;
 };
@@ -580,8 +581,7 @@ typedef struct
 #define pch_arrreplace(da, idx, item, old_item)                                                                        \
     (assert((idx) < pch_arr_count(da)), ((old_item) = (da)[(idx)]), (da)[(idx)] = (item), old_item)
 
-#define pch_arrforeach(idx, it, da)                                                                                    \
-    for ((idx) = 0; (idx) < pch_arr_count(da) && ((it) = (da)[(idx)], 1); ++(idx))
+#define pch_arrforeach(idx, it, da) for ((idx) = 0; (idx) < pch_arr_count(da) && ((it) = (da)[(idx)], 1); ++(idx))
 
 #define pcr_arrclear(da) (PCH_DS_HDR(da)->count = 0)
 
@@ -600,17 +600,16 @@ typedef struct
 
 /* Pass a typed pointer lvalue initialized to NULL. NULL arena uses the default
  * allocator. The comparator has the same signature and ordering as qsort. */
-#define pch_pqinit(q, arena_ptr, cmp)                                                                                  \
-    ((q) ? (q) : ((q) = pch_pq_new(sizeof(*(q)), (arena_ptr), (cmp))))
+#define pch_pqinit(q, arena_ptr, cmp) ((q) ? (q) : ((q) = pch_pq_new(sizeof(*(q)), (arena_ptr), (cmp))))
 
 /* Returns the current handle. On failure the queue and capacity are unchanged. */
 #define pch_pqreserve(q, needed) ((q) = pch_pq_grow((q), sizeof(*(q)), (needed)))
 
 /* Returns 0 if the queue is uninitialized or storage cannot grow. */
-#define pch_pqpush(q, item)                                                                                           \
+#define pch_pqpush(q, item)                                                                                            \
     (pch_pqreserve((q), pch_arr_count(q) + 1),                                                                         \
      ((q) && pch_arr_count(q) < pch_arr_capacity(q))                                                                   \
-         ? ((q)[pch_arr_count(q)] = (item), pch_pq_pushed((q), sizeof(*(q))), 1)                                        \
+         ? ((q)[pch_arr_count(q)] = (item), pch_pq_pushed((q), sizeof(*(q))), 1)                                       \
          : 0)
 
 #define pch_pqpeek(q) (pch_arr_count(q) ? &(q)[0] : NULL)

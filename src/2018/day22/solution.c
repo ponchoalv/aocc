@@ -52,10 +52,14 @@ typedef struct
 enum Tools
 {
     OPT_INVALID = 0,
-    OPT_NEITHER = 1u << 0, // 0b001
-    OPT_TORCH = 1u << 1,   // 0b010
-    OPT_CLIMBING = 1u << 2 // 0b100
+    OPT_NEITHER = 1u << 0, // 0b001 1
+    OPT_TORCH = 1u << 1,   // 0b010 2
+    OPT_CLIMBING = 1u << 2 // 0b100 4
 };
+
+// intersections
+// uint8_t intersection = node1.tool & node2.tool
+// if (intersection != OPT_INVALID)  -> we have an intersection and we can move to that block.
 
 typedef struct
 {
@@ -65,11 +69,111 @@ typedef struct
     uint8_t tools;
 } Tile;
 
+
 typedef struct
 {
-    Vec2 key;
-    int cost;
+    Vec2 pos;
+    uint8_t tool;
+    int minutes;
 } Node;
+
+// typedef struct
+// {
+//     Vec2 pos;
+//     int minutes;
+// } SetKey;
+
+typedef struct {
+    Node key;
+} SeenSet;
+
+void get_neighbours(Node from, Tile *map, int width, int height, Node **neigbours)
+{
+    static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    Tile tile = {0};
+    size_t idx = 0;
+    uint8_t intersection_tool = 0;
+    uint8_t intersection_tiles = 0;
+    Tile from_tile = map[from.pos.y * width + from.pos.x];
+    arrclear(neigbours);
+    for(idx = 0; idx < 4; ++idx) {
+        Vec2 new_pos = from.pos;
+        Node neig = from;
+        new_pos.x += dirs[idx].x;
+        new_pos.y += dirs[idx].y;
+
+        if (new_pos.x < 0 || new_pos.y < 0 || new_pos.x > width || new_pos.y > height) continue;
+
+        tile = map[new_pos.y * width + new_pos.x];
+
+        intersection_tool = tile.tools & from.tool;
+        intersection_tiles = tile.tools & from_tile.tools;
+
+
+        if (intersection_tool != OPT_INVALID) { // same tool, just new pos and +1 in minutes for the move.
+            neig.pos = new_pos;
+            neig.minutes += 1;
+            neig.tool = intersection_tool;
+            arrpush(*neigbours, neig);
+        } else if (intersection_tiles != OPT_INVALID) { // the tools available in that tile are compatible with the tools in the next one.
+            neig.pos = new_pos;
+            neig.minutes += 8; // 7 for changeing and 1 for moving
+            neig.tool = intersection_tiles;
+            arrpush(*neigbours, neig);
+        }
+    }
+}
+
+static int cmp_minutes(const void *left, const void *right)
+{
+    const Node *a = left, *b = right;
+    return (a->minutes > b->minutes) - (a->minutes < b->minutes);
+}
+
+static long minutes_to_target(Tile *map, int width, int height, Vec2 target, PchArena *arena)
+{
+    Node *queue = NULL;
+    Node node = {0};
+    Node *neigbours = NULL;
+    SeenSet *seen = NULL;
+
+    size_t idx = 0;
+
+    bhinit(seen, arena);
+    arrinit(neigbours, arena);
+    arrclear(neigbours);
+    pqinit(queue, arena, cmp_minutes);
+    node.pos.x = 0;
+    node.pos.y = 0;
+    node.tool = OPT_TORCH | OPT_CLIMBING;
+
+    pqpush(queue, node);
+
+    while(pqlen(queue) > 0)
+    {
+        pqpop(queue, &node);
+        // printf("(%d, %d) -> %d min, tool: %u\n", node.pos.x, node.pos.y, node.minutes, node.tool);
+
+        if (node.pos.x == target.x && node.pos.y == target.y) {
+            if (node.tool & OPT_TORCH) {
+                return node.minutes;
+            } else {
+                return node.minutes + 7;
+            }
+        }
+
+        get_neighbours(node, map, width, height, &neigbours);
+        arrforeach(idx, node, neigbours) {
+            if (bhgeti(seen, node) >= 0) continue;
+            else {
+                bhputs(seen, node);
+                pqpush(queue, node);
+            }
+        }
+    }
+
+    return 0L;
+}
 
 static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map, int width, int height)
 {
@@ -218,9 +322,8 @@ static int solve_part2(FILE *file)
     long cave_depth = 0;
     Vec2 target = {0};
     Tile *map = NULL;
-    uint8_t tool = OPT_TORCH;
-    (void)tool;
-
+    int width = 0;
+    int height = 0;
     arrinit(map, &arena);
 
     /* Remove this placeholder code and implement your solution */
@@ -236,11 +339,15 @@ static int solve_part2(FILE *file)
         }
     }
 
-    parse_cave_and_risk(target, cave_depth, &map, target.x * 7, target.y * 7);
+    width = target.x * 20;
+    height = target.y * 20;
+
+    parse_cave_and_risk(target, cave_depth, &map, width, height);
+
+    result = minutes_to_target(map, width, height, target, &arena);
 
     pch_arena_destroy(&arena);
 
-    // 11843
     return result;
 }
 
