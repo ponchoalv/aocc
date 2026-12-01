@@ -77,17 +77,18 @@ typedef struct
     int minutes;
 } Node;
 
-// typedef struct
-// {
-//     Vec2 pos;
-//     int minutes;
-// } SetKey;
+typedef struct
+{
+    Vec2 pos;
+    uint8_t tool;
+} SetKey;
 
 typedef struct {
-    Node key;
+    SetKey key;
+    int value;
 } SeenSet;
 
-void get_neighbours(Node from, Tile *map, int width, int height, Node **neigbours)
+void get_neighbours(Node from, Tile *map, int width, int height, Vec2 target, Node **neigbours)
 {
     static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     Tile tile = {0};
@@ -95,7 +96,7 @@ void get_neighbours(Node from, Tile *map, int width, int height, Node **neigbour
     uint8_t intersection_tool = 0;
     uint8_t intersection_tiles = 0;
     Tile from_tile = map[from.pos.y * width + from.pos.x];
-    arrclear(neigbours);
+    arrclear(*neigbours);
     for(idx = 0; idx < 4; ++idx) {
         Vec2 new_pos = from.pos;
         Node neig = from;
@@ -105,19 +106,19 @@ void get_neighbours(Node from, Tile *map, int width, int height, Node **neigbour
         if (new_pos.x < 0 || new_pos.y < 0 || new_pos.x > width || new_pos.y > height) continue;
 
         tile = map[new_pos.y * width + new_pos.x];
-
         intersection_tool = tile.tools & from.tool;
         intersection_tiles = tile.tools & from_tile.tools;
 
 
         if (intersection_tool != OPT_INVALID) { // same tool, just new pos and +1 in minutes for the move.
             neig.pos = new_pos;
-            neig.minutes += 1;
+            neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tool != OPT_TORCH ? 8 : 1;
             neig.tool = intersection_tool;
             arrpush(*neigbours, neig);
         } else if (intersection_tiles != OPT_INVALID) { // the tools available in that tile are compatible with the tools in the next one.
             neig.pos = new_pos;
-            neig.minutes += 8; // 7 for changeing and 1 for moving
+            neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tiles != OPT_TORCH ? 15 : 8;
+            // neig.minutes += 8; // 7 for changeing and 1 for moving
             neig.tool = intersection_tiles;
             arrpush(*neigbours, neig);
         }
@@ -134,10 +135,13 @@ static long minutes_to_target(Tile *map, int width, int height, Vec2 target, Pch
 {
     Node *queue = NULL;
     Node node = {0};
+    // Node node2 = {0};
     Node *neigbours = NULL;
     SeenSet *seen = NULL;
+    // int [width][height][6]best;
 
     size_t idx = 0;
+    // size_t i = 0;
 
     bhinit(seen, arena);
     arrinit(neigbours, arena);
@@ -145,28 +149,38 @@ static long minutes_to_target(Tile *map, int width, int height, Vec2 target, Pch
     pqinit(queue, arena, cmp_minutes);
     node.pos.x = 0;
     node.pos.y = 0;
-    node.tool = OPT_TORCH | OPT_CLIMBING;
+    node.tool = OPT_TORCH;
+
+    // node2.pos.x = 0;
+    // node2.pos.y = 0;
+    // node2.tool = OPT_CLIMBING;
 
     pqpush(queue, node);
+    // pqpush(queue, node2);
 
     while(pqlen(queue) > 0)
     {
         pqpop(queue, &node);
-        // printf("(%d, %d) -> %d min, tool: %u\n", node.pos.x, node.pos.y, node.minutes, node.tool);
 
         if (node.pos.x == target.x && node.pos.y == target.y) {
-            if (node.tool & OPT_TORCH) {
-                return node.minutes;
-            } else {
-                return node.minutes + 7;
-            }
+            return node.minutes;
         }
 
-        get_neighbours(node, map, width, height, &neigbours);
+        get_neighbours(node, map, width, height, target, &neigbours);
         arrforeach(idx, node, neigbours) {
-            if (bhgeti(seen, node) >= 0) continue;
+            SetKey key = {0};
+            int i = 0;
+            key.pos = node.pos;
+            key.tool = node.tool;
+            i = bhgeti(seen, key);
+            if ( i>= 0) {
+                if (seen[i].value > node.minutes) {
+                    seen[i].value =  node.minutes;
+                    pqpush(queue, node);
+                }
+            }
             else {
-                bhputs(seen, node);
+                bhput(seen, key, node.minutes);
                 pqpush(queue, node);
             }
         }
@@ -347,7 +361,7 @@ static int solve_part2(FILE *file)
     result = minutes_to_target(map, width, height, target, &arena);
 
     pch_arena_destroy(&arena);
-
+    // 1078
     return result;
 }
 
