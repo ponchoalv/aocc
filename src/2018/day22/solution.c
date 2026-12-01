@@ -353,8 +353,10 @@ static int solve_part2(FILE *file)
         }
     }
 
-    width = target.x * 20;
-    height = target.y * 20;
+    // give some margin arround the the target
+    // 4 times the current is not safe, but enough based on my input
+    width = target.x * 4;
+    height = target.y * 2;
 
     parse_cave_and_risk(target, cave_depth, &map, width, height);
 
