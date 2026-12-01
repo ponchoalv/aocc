@@ -1,1 +1,2 @@
+-std=gnu89
 -Ilibs

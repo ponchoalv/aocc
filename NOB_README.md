@@ -4,6 +4,12 @@ This project uses a custom build system called `nob` (short for "No Build") that
 
 ## Setup
 
+Clone with `git clone --recurse-submodules https://github.com/ponchoalv/aocc.git`, or initialize the `clibs` dependency in an existing checkout:
+
+```bash
+git submodule update --init --recursive
+```
+
 Bootstrap the build system once:
 ```bash
 cc -o nob nob.c
@@ -73,7 +79,8 @@ aocc/
 ├── nob.c              # Build system source
 ├── nob.h              # Build system library  
 ├── nob                # Build system executable
-├── libs/              # Helper libraries (aoc.h, arena.h, etc.)
+├── libs/              # Helper libraries and compatibility headers
+│   └── clibs/         # Git submodule providing pch_ds.h and pch_arena.h
 ├── src/               # Source code
 │   ├── template.c     # Template for new days
 │   ├── 2018/          # Year-specific solutions
@@ -122,7 +129,7 @@ The generated template (`src/template.c`) is C89 compatible and includes:
 ## Compiler Flags
 
 The build system uses these flags:
-- `-std=c89` - C89 standard compliance
+- `-std=gnu89` - C89 with GNU extensions
 - `-O3` - Optimization level 3
 - `-Wall -Wextra` - Extended warnings
 - `-I./libs/` - Include path for helper libraries

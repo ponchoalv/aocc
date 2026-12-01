@@ -1,0 +1,3 @@
+[submodule "libs/clibs"]
+	path = libs/clibs
+	url = https://github.com/ponchoalv/clibs.git
