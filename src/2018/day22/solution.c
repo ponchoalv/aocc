@@ -29,7 +29,6 @@
 // #define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
 // #define PCH_FREE(A, P) ((void)0)
 
-
 #define PCH_ARENA_IMPLEMENTATION
 #define PCH_DS_IMPLEMENTATION
 #define PCH_DS_USE_ARENA
@@ -69,7 +68,6 @@ typedef struct
     uint8_t tools;
 } Tile;
 
-
 typedef struct
 {
     Vec2 pos;
@@ -83,12 +81,14 @@ typedef struct
     uint8_t tool;
 } SetKey;
 
-typedef struct {
+typedef struct
+{
     SetKey key;
     int value;
 } SeenSet;
 
-void get_neighbours(Node from, Tile *map, int width, int height, Vec2 target, Node **neigbours)
+static void get_neighbours(const Node from, const Tile *map, const int width, const int height, const Vec2 target,
+                           Node **neigbours)
 {
     static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     Tile tile = {0};
@@ -97,25 +97,29 @@ void get_neighbours(Node from, Tile *map, int width, int height, Vec2 target, No
     uint8_t intersection_tiles = 0;
     Tile from_tile = map[from.pos.y * width + from.pos.x];
     arrclear(*neigbours);
-    for(idx = 0; idx < 4; ++idx) {
+    for (idx = 0; idx < 4; ++idx)
+    {
         Vec2 new_pos = from.pos;
         Node neig = from;
         new_pos.x += dirs[idx].x;
         new_pos.y += dirs[idx].y;
 
-        if (new_pos.x < 0 || new_pos.y < 0 || new_pos.x > width || new_pos.y > height) continue;
+        if (new_pos.x < 0 || new_pos.y < 0 || new_pos.x > width || new_pos.y > height)
+            continue;
 
         tile = map[new_pos.y * width + new_pos.x];
         intersection_tool = tile.tools & from.tool;
         intersection_tiles = tile.tools & from_tile.tools;
 
-
-        if (intersection_tool != OPT_INVALID) { // same tool, just new pos and +1 in minutes for the move.
+        if (intersection_tool != OPT_INVALID)
+        { // same tool, just new pos and +1 in minutes for the move.
             neig.pos = new_pos;
             neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tool != OPT_TORCH ? 8 : 1;
             neig.tool = intersection_tool;
             arrpush(*neigbours, neig);
-        } else if (intersection_tiles != OPT_INVALID) { // the tools available in that tile are compatible with the tools in the next one.
+        }
+        else if (intersection_tiles != OPT_INVALID)
+        { // the tools available in that tile are compatible with the tools in the next one.
             neig.pos = new_pos;
             neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tiles != OPT_TORCH ? 15 : 8;
             // neig.minutes += 8; // 7 for changeing and 1 for moving
@@ -131,19 +135,16 @@ static int cmp_minutes(const void *left, const void *right)
     return (a->minutes > b->minutes) - (a->minutes < b->minutes);
 }
 
-static long minutes_to_target(Tile *map, int width, int height, Vec2 target, PchArena *arena)
+static long minutes_to_target(const Tile *map, const int width, const int height, const Vec2 target, PchArena *arena)
 {
     Node *queue = NULL;
     Node node = {0};
-    // Node node2 = {0};
     Node *neigbours = NULL;
-    SeenSet *seen = NULL;
-    // int [width][height][6]best;
-
     size_t idx = 0;
-    // size_t i = 0;
+    int (*best)[3];
 
-    bhinit(seen, arena);
+    best = calloc((size_t)width * height, sizeof(*best));
+
     arrinit(neigbours, arena);
     arrclear(neigbours);
     pqinit(queue, arena, cmp_minutes);
@@ -151,51 +152,47 @@ static long minutes_to_target(Tile *map, int width, int height, Vec2 target, Pch
     node.pos.y = 0;
     node.tool = OPT_TORCH;
 
-    // node2.pos.x = 0;
-    // node2.pos.y = 0;
-    // node2.tool = OPT_CLIMBING;
-
     pqpush(queue, node);
-    // pqpush(queue, node2);
 
-    while(pqlen(queue) > 0)
+    while (pqlen(queue) > 0)
     {
         pqpop(queue, &node);
 
-        if (node.pos.x == target.x && node.pos.y == target.y) {
+        if (node.pos.x == target.x && node.pos.y == target.y)
+        {
             return node.minutes;
         }
 
         get_neighbours(node, map, width, height, target, &neigbours);
-        arrforeach(idx, node, neigbours) {
-            SetKey key = {0};
+        arrforeach(idx, node, neigbours)
+        {
             int i = 0;
-            key.pos = node.pos;
-            key.tool = node.tool;
-            i = bhgeti(seen, key);
-            if ( i>= 0) {
-                if (seen[i].value > node.minutes) {
-                    seen[i].value =  node.minutes;
+            // node.tool >> 1 will chang the values from 1 2 4 to 0 1 2. 
+            i = best[node.pos.y * width + node.pos.x][node.tool >> 1];
+            if (i > 0)
+            {
+                if (i > node.minutes)
+                {
+                    best[node.pos.y * width + node.pos.x][node.tool >> 1] = node.minutes;
                     pqpush(queue, node);
                 }
             }
-            else {
-                bhput(seen, key, node.minutes);
+            else
+            {
+                best[node.pos.y * width + node.pos.x][node.tool >> 1] = node.minutes;
                 pqpush(queue, node);
             }
         }
     }
-
+    free(best);
     return 0L;
 }
 
-static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map, int width, int height)
+static long parse_cave_and_risk(const Vec2 target, const long cave_depth, Tile **map, const int width, const int height)
 {
     int x = 0;
     int y = 0;
     long geologic_index;
-    // long erosion_level;
-    // long rock_count   = 0;
     long wet_count = 0;
     long narrow_count = 0;
     Tile current = {0};
@@ -261,7 +258,7 @@ static long parse_cave_and_risk(Vec2 target, long cave_depth, Tile **map, int wi
     return (wet_count + narrow_count);
 }
 
-void print_map(Vec2 target, Tile *map)
+void print_map(const Vec2 target, const Tile *map)
 {
     int width = target.x + 1;
     int x = 0;
