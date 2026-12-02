@@ -1,4 +1,4 @@
-/* Advent of Code Template for {{DAY}}
+/* Advent of Code Template for day_3
  * Generated template for solving AoC problems
  * Keep this file C89 compatible!
  */
@@ -33,16 +33,20 @@ typedef struct
     int placeholder;
 } ProblemData;
 
+
+typedef struct {
+    int part1;
+    int part2;
+} Result;
+
 /* Function prototypes */
-static int solve_part1(FILE *file);
-static int solve_part2(FILE *file);
-static void print_solution(int part1_result, int part2_result, double time_ms);
+static Result solve(FILE *file);
 
 /* Part 1 implementation */
-static int solve_part1(FILE *file)
+static Result solve(FILE *file)
 {
     PchArena arena = {0};
-    int result = 0;
+    Result result = {0};
     char line[256];
 
     /* TODO: Implement part 1 solution here
@@ -63,42 +67,15 @@ static int solve_part1(FILE *file)
     while (fgets(line, sizeof(line), file))
     {
         /* TODO: Process each line */
-        result++;
+        result.part1++;
+        result.part2++;
+        puts(line);
     }
 
     pch_arena_destroy(&arena);
     return result;
 }
 
-/* Part 2 implementation */
-static int solve_part2(FILE *file)
-{
-    PchArena arena = {0};
-    int result = 0;
-    char line[256];
-
-    /* TODO: Implement part 2 solution here */
-
-    /* Remove this placeholder code and implement your solution */
-    while (fgets(line, sizeof(line), file))
-    {
-        /* TODO: Process each line */
-        result++;
-    }
-
-    pch_arena_destroy(&arena);
-    return result;
-}
-
-/* Print formatted solution */
-static void print_solution(int part1_result, int part2_result, double time_ms)
-{
-    printf("=== {{DAY}} Results ===\n");
-    printf("Part 1: %d\n", part1_result);
-    printf("Part 2: %d\n", part2_result);
-    printf("Time: %.3f ms\n", time_ms);
-    printf("===================\n");
-}
 
 /* Main function */
 int main(int argc, char **argv)
@@ -106,7 +83,7 @@ int main(int argc, char **argv)
     const char *filename;
     FILE *file;
     double time_spent;
-    int part1_result, part2_result;
+    Result result;    
 
 #if defined(_WIN32)
     LARGE_INTEGER frequency, start, end;
@@ -115,38 +92,28 @@ int main(int argc, char **argv)
     struct timeval start, end;
 #endif
 
-    /* Determine input filename */
     if (argc > 1)
     {
         filename = argv[1];
     }
     else
     {
-        /* Default to input.txt in the same directory as this solution */
         filename = "input.txt";
     }
 
-    /* Open input file */
     if (!OPEN_FILE(file, filename, "r"))
     {
         printf("Error: Could not open file '%s'\n", filename);
         return 1;
     }
 
-    /* Solve part 1 */
 #if defined(_WIN32)
     QueryPerformanceCounter(&start);
 #else
     gettimeofday(&start, NULL);
 #endif
 
-    part1_result = solve_part1(file);
-
-    /* Reset file pointer for part 2 */
-    rewind(file);
-
-    /* Solve part 2 */
-    part2_result = solve_part2(file);
+    result = solve(file);
 
 #if defined(_WIN32)
     QueryPerformanceCounter(&end);
@@ -159,16 +126,6 @@ int main(int argc, char **argv)
 
     fclose(file);
 
-    /* Print results */
-    if (part1_result >= 0 && part2_result >= 0)
-    {
-        print_solution(part1_result, part2_result, time_spent);
-    }
-    else
-    {
-        printf("Error: Failed to solve problem\n");
-        return 1;
-    }
-
+    printf("part1: %d\npart2: %d\ntime spent: %.3fms\n", result.part1, result.part2, time_spent);
     return 0;
 }

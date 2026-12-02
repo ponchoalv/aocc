@@ -7,14 +7,10 @@
 #include <string.h>
 #include <time.h>
 
-#define ARENA_IMPLEMENTATION
-#include "../../../libs/arena.h"
-
-#define PCH_REALLOC(A, P, N) arena_realloc(A, P, N, sizeof(void *))
-#define PCH_FREE(A, P) ((void)0)
-
+#define PCH_ARENA_IMPLEMENTATION
 #define PCH_DS_IMPLEMENTATION
-#include "../../../libs/pch_ds.h"
+#define PCH_DS_USE_ARENA
+#include "pch_ds.h"
 
 /* Problem-specific data structures */
 typedef long int *Marbles;
@@ -51,9 +47,9 @@ void print_marbles(Marbles marbles, size_t lmi, int player)
 }
 
 /* Part 1 implementation */
-bint solve_part1(FILE *file)
+int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    PchArena arena = {0};
     MarbleList *marbles = NULL;
     MarbleList *marble = NULL;
 
@@ -66,22 +62,21 @@ bint solve_part1(FILE *file)
     int *players_arr = NULL;
 
     fscanf(file, "%zu players; last marble is worth %d points", &players, &last_marble_worth);
-    printf("players: %zu, last marble is worth %d\n", players, last_marble_worth);
+    // printf("players: %zu, last marble is worth %d\n", players, last_marble_worth);
 
-    marbles = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+    marbles = pch_arena_alloc(&arena, sizeof(MarbleList));
     marbles->next = marbles;
     marbles->previous = marbles;
     marbles->value = last_marble_score;
 
-    players_arr = arena_calloc(&arena, players, sizeof(int), sizeof(void *));
+    players_arr = pch_arena_alloc(&arena, players * sizeof(int));
     for (i = 0; last_marble_score <= last_marble_worth; i++)
     {
 
         if (last_marble_score == 0)
         {
-
             last_marble_score++;
-            marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+            marble = pch_arena_alloc(&arena, sizeof(MarbleList));
             marbles->next = marble;
             marbles->previous = marble;
             marble->value = last_marble_score;
@@ -118,7 +113,7 @@ bint solve_part1(FILE *file)
 
             last_marble_score++;
 
-            marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+            marble = pch_arena_alloc(&arena, sizeof(MarbleList));
             marbles = marbles->next;
             marble->previous = marbles;
             marble->next = marbles->next;
@@ -129,14 +124,14 @@ bint solve_part1(FILE *file)
         }
     }
 
-    arena_destroy(&arena);
+    pch_arena_destroy(&arena);
     return max_score;
 }
 
 /* Part 2 implementation */
 size_t solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte * 256); /* 256MB arena */
+    PchArena arena = {0};
     MarbleList *marbles = NULL;
     MarbleList *marble = NULL;
 
@@ -149,21 +144,21 @@ size_t solve_part2(FILE *file)
     size_t *players_arr = NULL;
 
     fscanf(file, "%zu players; last marble is worth %zu points", &players, &last_marble_worth);
-    printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
+    // printf("players: %zu, last marble is worth %zu\n", players, last_marble_worth);
 
     last_marble_worth = last_marble_worth * 100;
-    marbles = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+    marbles = pch_arena_alloc(&arena, sizeof(MarbleList));
     marbles->next = marbles;
     marbles->previous = marbles;
     marbles->value = last_marble_score;
 
-    players_arr = arena_calloc(&arena, players, sizeof(size_t), sizeof(void *));
+    players_arr = pch_arena_alloc(&arena, players * sizeof(size_t));
     for (i = 0; last_marble_score <= last_marble_worth; i++)
     {
         if (last_marble_score == 0)
         {
             last_marble_score++;
-            marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+            marble = pch_arena_alloc(&arena, sizeof(MarbleList));
             marbles->next = marble;
             marbles->previous = marble;
             marble->value = last_marble_score;
@@ -195,7 +190,7 @@ size_t solve_part2(FILE *file)
         else
         {
             last_marble_score++;
-            marble = arena_malloc(&arena, sizeof(MarbleList), sizeof(void *));
+            marble = pch_arena_alloc(&arena, sizeof(MarbleList));
             marbles = marbles->next;
 
             marble->previous = marbles;
@@ -207,7 +202,7 @@ size_t solve_part2(FILE *file)
         }
     }
 
-    arena_destroy(&arena);
+    pch_arena_destroy(&arena);
     return max_score;
 }
 

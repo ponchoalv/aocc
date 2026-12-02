@@ -28,6 +28,7 @@
 #define BUILD_FOLDER "build/"
 #define SRC_FOLDER "src/"
 #define LIBS "./libs/"
+#define CLIBS LIBS"clibs/"
 
 void print_usage(const char *program_name)
 {
@@ -234,7 +235,8 @@ bool build(int year, int day)
     nob_cmd_append(&cmd, "-pthread");
     nob_cmd_append(&cmd, "-g");
     nob_cmd_append(&cmd, "-Wpedantic");
-    nob_cmd_append(&cmd, "-I" LIBS);
+    // nob_cmd_append(&cmd, "-I" LIBS);
+    nob_cmd_append(&cmd, "-I" CLIBS);
 
     // Add GSL flags for specific days that need it
     // TODO: add an equivalent include path for windows
@@ -320,7 +322,7 @@ bool build_and_run_day(int year, int day, const char *input_file)
     nob_cmd_append(&cmd, "-pthread");
     nob_cmd_append(&cmd, "-Wpedantic");
     nob_cmd_append(&cmd, "-O3");
-    nob_cmd_append(&cmd, "-I" LIBS);
+    nob_cmd_append(&cmd, "-I" CLIBS);
 
     // Add GSL flags for specific days that need it
     // TODO: add an equivalent include path for windows

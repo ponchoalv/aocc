@@ -21,13 +21,10 @@
 #define OPEN_FILE(file_ptr, filename, mode) (((file_ptr) = fopen((filename), (mode))) != NULL)
 #endif
 
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
 
-#define PCH_REALLOC(A, P, N) (arena_realloc(A, P, N, sizeof(void *)))
-#define PCH_FREE(A, P) ((void)0)
-
+#define PCH_ARENA_IMPLEMENTATION
 #define PCH_DS_IMPLEMENTATION
+#define PCH_DS_USE_ARENA
 #include "pch_ds.h"
 
 #include "../elfm.h"
@@ -51,7 +48,7 @@ static void print_solution(int part1_result, int part2_result, double time_ms);
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    PchArena arena = {0};
     char line[256];
     char operation[5];
     long ip = 10;
@@ -96,7 +93,7 @@ static int solve_part1(FILE *file)
         }
     }
 
-    arena_destroy(&arena);
+    pch_arena_destroy(&arena);
     // 7129803
     return result;
 }
@@ -104,7 +101,7 @@ static int solve_part1(FILE *file)
 /* Part 2 implementation */
 static int solve_part2(FILE *file)
 {
-    Arena arena = arena_create(mega_byte); /* 1MB arena */
+    PchArena arena = {0};
     char line[256];
     char operation[5];
     long ip = 10;
@@ -163,7 +160,7 @@ static int solve_part2(FILE *file)
         // printf("len %lu\n", mlen(seen));
     }
 
-    arena_destroy(&arena);
+    pch_arena_destroy(&arena);
     // 12284643
     return result;
 }
