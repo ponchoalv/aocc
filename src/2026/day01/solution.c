@@ -21,9 +21,6 @@
 #define OPEN_FILE(file_ptr, filename, mode) (((file_ptr) = fopen((filename), (mode))) != NULL)
 #endif
 
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
-
 #define PCH_ARENA_IMPLEMENTATION
 #define PCH_DS_IMPLEMENTATION
 #define PCH_DS_USE_ARENA

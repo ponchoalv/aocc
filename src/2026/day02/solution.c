@@ -49,13 +49,9 @@ int get_distance(const int distances[32][32], const char *program, char current)
     return result;
 }
 
-/* Part 1 implementation */
-static int solve_part1(FILE *file)
-{   
-    int distances[32][32] = {0};
-    char line[1000];
-    int result = 0;
-    const char *colors = "roygbv";
+static void pre_calculate_distances(int (*distances)[32])
+{
+    static const char *colors = "roygbv";
     int i, j;
     
     for (i = 0; i < 6; ++i) {
@@ -72,8 +68,35 @@ static int solve_part1(FILE *file)
             distances[colors[i]-'a'][colors[j]-'a'] = distance;
         }
     }
+}
+
+
+int char_to_int(const char c) {
+    static const char *colors = "oygbvr";
+    return strchr(colors, c) - colors;
+}
+
+/* Part 1 implementation */
+static int solve_part1(FILE *file)
+{   
+    int distances[32][32] = {0};
+    char line[1000];
+    int result = 0;
+    // int i, len;
+    // int cur = 5;
+    pre_calculate_distances(distances);
 
     fgets(line, sizeof(line), file);
+    // len = strlen(line);
+    
+    // for(i=0; i < len; ++i)
+    // {
+    //     int curi = char_to_int(line[i]);
+    //     int ci = (curi - cur - 1);
+    //     ci = ci >= 0 ? ci + 1 : (6 + ci) + 1;
+    //     result += ci;
+    //     cur = curi;
+    // }
     
     // printf("%s\n", line);
 
@@ -87,59 +110,32 @@ int sort_program(void *distances_void, const void *left_void, const void *right_
 {
     const char *left = left_void, *right = right_void;
     int (*distances)[32] = distances_void;
+    int cur = 'r' - 'a';
 
-    int dl = distances['r' - 'a'][*left - 'a'];
-    int dr = distances['r' - 'a'][*right - 'a'];
-
+    int dl = distances[cur][*left - 'a'];
+    int dr = distances[cur][*right - 'a'];
+    
     return (dl < dr) - (dl > dr);
 }
 
 /* Part 2 implementation */
 static int solve_part2(FILE *file)
 {
-    int distances[32][32] = {0};
     char line[1000];
-    // char current = 'r';
-    int result = 0;
-    const char *colors = "roygbv";
-    int i, j;
     int line_length = 0;
+    int result = 0;
+
+    int distances[32][32] = {0};
+    pre_calculate_distances(distances);
     
-    for (i = 0; i < 6; ++i) {
-        for (j = 0; j < 6; ++j) {
-            char from = colors[i];
-            char to = colors[j];
-            int distance = 6;
-            int from_pos = strchr(colors, from) - colors;
-            int to_pos = strchr(colors, to) - colors;
-
-            if (from_pos == to_pos) distance = 6;
-            else if (to_pos > from_pos) distance = to_pos - from_pos;
-            else distance = 6 + (to_pos - from_pos);
-            distances[colors[i]-'a'][colors[j]-'a'] = distance;
-            // printf("distance[%c][%c] = %d\n", from, to, distance);
-        }
-    }
-
     fgets(line, sizeof(line), file);
     line_length = strlen(line);
-    // printf("%s\n", line);
-    // for (i = 0; i < line_length-1; ++i) {
-    //     for(j = i +1; j < line_length; ++j) {
-    //         if(distances[current-'a'][line[i]-'a'] < distances[current-'a'][line[j]-'a']) {
-    //             char temp = line[i];
-    //             line[i] = line[j];
-    //             line[j] = temp;
-    //         }
-    //     }
-    // }
 
     qsort_r(line, line_length, sizeof(*line), distances, sort_program);
-    // printf("%s\n", line);
     
     result = get_distance(distances, line, 'r');
 
-    // 3411
+    // 5623
     return result;
 }
 
