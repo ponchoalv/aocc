@@ -2056,7 +2056,7 @@ int timespec_get(struct timespec *ts, int base);
 # 10 "solution.c" 2
 
 
-# 1 "./../../../libs/arena.h" 1
+# 1 "./arena.h" 1
 
 
 
@@ -2069,7 +2069,7 @@ void __assert_rtn(const char *, const char *, int, const char *) __attribute__((
 # 81 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/assert.h" 3 4
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_static_assert.h" 1 3 4
 # 82 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/assert.h" 2 3 4
-# 5 "./../../../libs/arena.h" 2
+# 5 "./arena.h" 2
 # 1 "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/stddef.h" 1 3
 # 89 "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/stddef.h" 3
 # 1 "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_header_macro.h" 1 3
@@ -2116,12 +2116,12 @@ typedef long double max_align_t;
 
 # 1 "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_offsetof.h" 1 3
 # 134 "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/stddef.h" 2 3
-# 6 "./../../../libs/arena.h" 2
+# 6 "./arena.h" 2
 
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/stdlib.h" 1 3 4
-# 8 "./../../../libs/arena.h" 2
+# 8 "./arena.h" 2
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/string.h" 1 3 4
-# 9 "./../../../libs/arena.h" 2
+# 9 "./arena.h" 2
 
 
 
@@ -2151,7 +2151,7 @@ void arena_scratch_destroy(Arena *self, Arena scratch);
 void arena_destroy(Arena *self);
 
 static const long mega_byte = 1 << 20;
-# 48 "./../../../libs/arena.h"
+# 48 "./arena.h"
 Arena arena_create(long capacity) {
   Arena arena = {0};
   arena.data = malloc(capacity);
@@ -2178,7 +2178,7 @@ long arena_occupied(const Arena *self) {
 static long arena_available(const Arena *self) {
   return self->end - self->begin;
 }
-# 82 "./../../../libs/arena.h"
+# 82 "./arena.h"
 Arena arena_scratch_create(Arena *self, long capacity) {
   (__builtin_expect(!(arena_available(self) >= capacity), 0) ? __assert_rtn(__func__, "arena.h", 83, "arena_available(self) >= capacity") : (void)0);
   self->end -= capacity;
@@ -2190,7 +2190,7 @@ Arena arena_scratch_create(Arena *self, long capacity) {
     return scratch;
   }
 }
-# 104 "./../../../libs/arena.h"
+# 104 "./arena.h"
 void *arena_malloc(Arena *self, long count, long size, long align) {
 
 
@@ -2201,12 +2201,12 @@ void *arena_malloc(Arena *self, long count, long size, long align) {
   self->begin += padding + count * size;
   return self->last;
 }
-# 123 "./../../../libs/arena.h"
+# 123 "./arena.h"
 void *arena_calloc(Arena *self, long count, long size, long align) {
   void *ptr = arena_malloc(self, count, size, align);
   return __builtin___memset_chk (ptr, 0, count * size, __builtin_object_size (ptr, 0));
 }
-# 140 "./../../../libs/arena.h"
+# 140 "./arena.h"
 void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
 
 
@@ -2228,11 +2228,11 @@ void *arena_realloc(Arena *self, void *ptr, long count, long size, long align) {
     return __builtin___memcpy_chk (new_ptr, ptr, total < max_old_total ? total : max_old_total, __builtin_object_size (new_ptr, 0));
   }
 }
-# 169 "./../../../libs/arena.h"
+# 169 "./arena.h"
 void *arena_memcpy(void *dest, const void *src, long size) {
   return __builtin___memcpy_chk (dest, src, size, __builtin_object_size (dest, 0));
 }
-# 182 "./../../../libs/arena.h"
+# 182 "./arena.h"
 void *arena_memdup(Arena *self, const void *src, long count, long size,
                    long align) {
   void *ptr = arena_malloc(self, count, size, align);
@@ -2258,11 +2258,11 @@ void arena_destroy(Arena *self) { free(self->data); }
 # 13 "solution.c" 2
 
 
-# 1 "./../../../libs/aoc_ds.h" 1
+# 1 "./aoc_ds.h" 1
 
 
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/assert.h" 1 3 4
-# 4 "./../../../libs/aoc_ds.h" 2
+# 4 "./aoc_ds.h" 2
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ctype.h" 1 3 4
 # 66 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ctype.h" 3 4
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_ctype.h" 1 3 4
@@ -2530,11 +2530,11 @@ isspecial(int _c)
  return (__istype(_c, 0x00100000L));
 }
 # 67 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/ctype.h" 2 3 4
-# 5 "./../../../libs/aoc_ds.h" 2
+# 5 "./aoc_ds.h" 2
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/stdlib.h" 1 3 4
-# 6 "./../../../libs/aoc_ds.h" 2
+# 6 "./aoc_ds.h" 2
 # 1 "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/string.h" 1 3 4
-# 7 "./../../../libs/aoc_ds.h" 2
+# 7 "./aoc_ds.h" 2
 # 16 "solution.c" 2
 
 

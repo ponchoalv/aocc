@@ -3,7 +3,7 @@
  * Keep this file C89 compatible!
  */
 
-#include "../../../libs/aoc_ds.h"
+#include "aoc_ds.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

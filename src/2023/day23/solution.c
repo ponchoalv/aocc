@@ -9,14 +9,14 @@
 #include <time.h>
 
 #define AOC_IMPLEMENTATION
-#include "../../../libs/aoc.h"
+#include "aoc.h"
 
 #define PCH_REALLOC(A, P, N) (realloc(A, P, N))
 #define PCH_FREE(A, P) ((void)0)
 
 // #define PCH_RING_INIT_CAP 16
 #define PCH_DS_IMPLEMENTATION
-#include "../../../libs/pch_ds.h"
+#include "pch_ds.h"
 
 /* Problem-specific data structures */
 typedef struct

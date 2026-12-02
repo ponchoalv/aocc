@@ -9,7 +9,7 @@
 #include <time.h>
 
 #define STB_DS_IMPLEMENTATION
-#include "../../../libs/stb_ds.h"
+#include "stb_ds.h"
 
 /* Problem-specific data structures */
 typedef size_t *Marbles;
