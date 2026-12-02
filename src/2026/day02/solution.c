@@ -64,11 +64,10 @@ static void pre_calculate_distances(int (*distances)[32])
     }
 }
 
-
-int char_to_int(const char c) {
-    static const char *colors = "oygbvr";
-    return strchr(colors, c) - colors;
-}
+// static int char_to_int(const char c) {
+//     static const char *colors = "oygbvr";
+//     return strchr(colors, c) - colors;
+// }
 
 /* Part 1 implementation */
 static int solve_part1(FILE *file)
