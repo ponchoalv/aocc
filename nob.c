@@ -23,6 +23,7 @@
 // (In these examples we actually symlinking nob.h, but this is to keep nob.h-s
 // synced among all the examples)
 #include "nob.h"
+#include <ctype.h>
 
 // Some folder paths that we use throughout the build process.
 #define BUILD_FOLDER "build/"
@@ -260,6 +261,68 @@ bool build(int year, int day)
     return true;
 }
 
+static bool solve_input_changed(const char *exe_file, const char *path)
+{
+#ifdef _WIN32
+    return nob_needs_rebuild1(exe_file, path) != 0;
+#else
+    // Keep subsecond timestamps so rapid edits can trigger a rebuild too.
+    struct stat input, output;
+    if (stat(path, &input) < 0 || stat(exe_file, &output) < 0) return true;
+#ifdef __APPLE__
+    const struct timespec a = input.st_mtimespec, b = output.st_mtimespec;
+#else
+    const struct timespec a = input.st_mtim, b = output.st_mtim;
+#endif
+    return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
+#endif
+}
+
+static bool solve_needs_rebuild(const char *exe_file, const char *dep_file,
+                                const char *src_file)
+{
+    if (!nob_file_exists(dep_file)) return true;
+    if (solve_input_changed(exe_file, "nob.c") || solve_input_changed(exe_file, "nob.h")) return true;
+
+    // Clang writes a Make rule with a fixed target and the source among its prerequisites.
+    Nob_String_Builder deps = {0};
+    bool rebuild = true;
+    if (!nob_read_entire_file(dep_file, &deps)) goto done;
+    nob_sb_append_null(&deps);
+    if (strncmp(deps.items, "solve:", 6) != 0) goto done;
+
+    bool found_source = false;
+    char *p = deps.items + 6;
+    while (*p)
+    {
+        if (isspace((unsigned char)*p)) { ++p; continue; }
+        if (p[0] == '\\' && p[1] == '\n') { p += 2; continue; }
+        if (p[0] == '\\' && p[1] == '\r' && p[2] == '\n') { p += 3; continue; }
+
+        char *path = p;
+        char *out = p;
+        while (*p && !isspace((unsigned char)*p))
+        {
+            if (p[0] == '\\' && (p[1] == '\n' || (p[1] == '\r' && p[2] == '\n'))) break;
+            if (p[0] == '\\' && (p[1] == ' ' || p[1] == '\t' || p[1] == '#')) ++p;
+            if (p[0] == '$' && p[1] == '$') ++p;
+            *out++ = *p++;
+        }
+        // Advance before terminating the token in place.
+        if (*p == '\\') p += p[1] == '\r' && p[2] == '\n' ? 3 : 2;
+        else if (*p) ++p;
+        *out = '\0';
+
+        if (solve_input_changed(exe_file, path)) goto done;
+        if (strcmp(path, src_file) == 0) found_source = true;
+    }
+    rebuild = !found_source;
+
+done:
+    nob_sb_free(deps);
+    return rebuild;
+}
+
 bool build_and_run_day(int year, int day, const char *input_file)
 {
     char year_str[16];
@@ -269,6 +332,7 @@ bool build_and_run_day(int year, int day, const char *input_file)
     char src_file[512];
     char old_src_file[512];
     char exe_file[512];
+    char dep_file[sizeof exe_file + sizeof ".d"];
     char default_input[512];
     char old_input[512];
     // bool use_old_structure = false;
@@ -280,10 +344,11 @@ bool build_and_run_day(int year, int day, const char *input_file)
     snprintf(src_file, sizeof(src_file), SRC_FOLDER "%s/%s/solution.c", year_str, day_folder);
     snprintf(old_src_file, sizeof(old_src_file), SRC_FOLDER "%s/%s.c", year_str, day_str);
 #ifdef _WIN32
-    snprintf(exe_file, sizeof(exe_file), "%s%s.exe", build_dir, day_str);
+    snprintf(exe_file, sizeof(exe_file), "%s%s.solve.exe", build_dir, day_str);
 #else
-    snprintf(exe_file, sizeof(exe_file), "%s%s", build_dir, day_str);
+    snprintf(exe_file, sizeof(exe_file), "%s%s.solve", build_dir, day_str);
 #endif
+    snprintf(dep_file, sizeof(dep_file), "%s.d", exe_file);
     snprintf(default_input, sizeof(default_input), SRC_FOLDER "%s/%s/input.txt", year_str, day_folder);
     snprintf(old_input, sizeof(old_input), "%s_day_%d.txt", year_str, day);
 
@@ -315,32 +380,33 @@ bool build_and_run_day(int year, int day, const char *input_file)
 
     Nob_Cmd cmd = {0};
 
-    // Build command
-    nob_cmd_append(&cmd, "clang");
-    nob_cc_flags(&cmd);
-    nob_cmd_append(&cmd, "-std=gnu89");
-    nob_cmd_append(&cmd, "-pthread");
-    nob_cmd_append(&cmd, "-Wpedantic");
-    nob_cmd_append(&cmd, "-O3");
-    nob_cmd_append(&cmd, "-I" CLIBS);
-
-    // Add GSL flags for specific days that need it
-    // TODO: add an equivalent include path for windows
-    if (day == 24 && year == 2023)
+    if (solve_needs_rebuild(exe_file, dep_file, src_file))
     {
-        nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
-        nob_cmd_append(&cmd, "-I/usr/local/Cellar/gsl/2.8/include");
-        nob_cmd_append(&cmd, "-I/opt/homebrew/Cellar/gsl/2.8/include");
-        nob_cmd_append(&cmd, "-L/usr/local/Cellar/gsl/2.8/lib");
-        nob_cmd_append(&cmd, "-L/opt/homebrew/Cellar/gsl/2.8/lib");
-    }
+        nob_cmd_append(&cmd, "clang");
+        nob_cc_flags(&cmd);
+        nob_cmd_append(&cmd, "-std=gnu89", "-pthread", "-Wpedantic", "-O3", "-I" CLIBS);
+        nob_cmd_append(&cmd, "-MMD", "-MF", dep_file, "-MT", "solve");
 
-    nob_cc_output(&cmd, exe_file);
-    nob_cc_inputs(&cmd, src_file);
+        // Add GSL flags for specific days that need it
+        // TODO: add an equivalent include path for windows
+        if (day == 24 && year == 2023)
+        {
+            nob_cmd_append(&cmd, "-lgsl", "-lgslcblas", "-lm");
+            nob_cmd_append(&cmd, "-I/usr/local/Cellar/gsl/2.8/include");
+            nob_cmd_append(&cmd, "-I/opt/homebrew/Cellar/gsl/2.8/include");
+            nob_cmd_append(&cmd, "-L/usr/local/Cellar/gsl/2.8/lib");
+            nob_cmd_append(&cmd, "-L/opt/homebrew/Cellar/gsl/2.8/lib");
+        }
 
-    if (!nob_cmd_run_sync_and_reset(&cmd))
-    {
-        return false;
+        nob_cc_output(&cmd, exe_file);
+        nob_cc_inputs(&cmd, src_file);
+
+        if (!nob_cmd_run_sync_and_reset(&cmd))
+        {
+            if (nob_file_exists(dep_file)) nob_delete_file(dep_file);
+            nob_cmd_free(cmd);
+            return false;
+        }
     }
 
     // Run the executable
@@ -358,12 +424,9 @@ bool build_and_run_day(int year, int day, const char *input_file)
     /* If no input file is specified and default doesn't exist, run without
      * arguments */
 
-    if (!nob_cmd_run_sync_and_reset(&cmd))
-    {
-        return false;
-    }
-
-    return true;
+    bool success = nob_cmd_run_sync_and_reset(&cmd);
+    nob_cmd_free(cmd);
+    return success;
 }
 
 int main(int argc, char **argv)
