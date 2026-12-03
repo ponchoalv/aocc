@@ -85,7 +85,7 @@ int csigd(Grid *grid, int x, int y)
 
             tr = grid->data[(y + dy) * grid->width + (x + dx)] == '#';
             
-            if (x - dy < 0) { continue; }
+            if (x - dy < 0) { break; }
             bl = grid->data[(y + dx) * grid->width + x - dy] == '#';
 
             if (x + dx - dy < 0) { continue; }
