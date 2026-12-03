@@ -29,12 +29,13 @@
 /* Problem-specific data structures */
 typedef struct
 {
-    /* TODO: Define your data structure here */
-    int placeholder;
-} ProblemData;
+    char *data;
+    int width;
+    int height;
+} Grid;
 
-
-typedef struct {
+typedef struct
+{
     int part1;
     int part2;
 } Result;
@@ -42,40 +43,104 @@ typedef struct {
 /* Function prototypes */
 static Result solve(FILE *file);
 
+// count squares in grid for pos x y from left to right, up to down.
+int csig(Grid *grid, int x, int y)
+{
+    int xmd = grid->width - x;
+    int ymd = grid->height - y;
+    int msqs = xmd < ymd ? xmd : ymd;
+    int sqcnt = 0;
+    int i = 0;
+    for (i = 1; i < msqs; ++i)
+    {
+        int tl = grid->data[y * grid->width + x] == '#';
+        int tr = grid->data[y * grid->width + (x + i)] == '#';
+        int bl = grid->data[(y + i) * grid->width + x] == '#';
+        int br = grid->data[(y + i) * grid->width + (x + i)] == '#';
+
+        if (tl && tr && bl && br)
+            sqcnt++;
+    }
+
+    return sqcnt;
+}
+
+int csigd(Grid *grid, int x, int y)
+{
+    int dy = 0;
+    int dx = 1;
+    int sqcnt = 0;
+
+    for (dy = 0; y + dy < grid->height; ++dy)
+    {
+        for (dx = 1; x + dx < grid->width; ++dx)
+        {
+            int x2 = x + dx, y2 = y + dy;
+            int x3 = x - dy, y3 = y + dx;
+            int x4 = x + dx - dy, y4 = y + dy + dx;
+
+            if (x3 >= 0 && x4 >= 0 && x4 < grid->width && y4 < grid->height)
+            {
+                if (grid->data[y * grid->width + x] == '#' && grid->data[y2 * grid->width + x2] == '#' &&
+                    grid->data[y3 * grid->width + x3] == '#' && grid->data[y4 * grid->width + x4] == '#')
+                {
+                    sqcnt++;
+                }
+            }
+        }
+    }
+
+    return sqcnt;
+}
+
 /* Part 1 implementation */
 static Result solve(FILE *file)
 {
     PchArena arena = {0};
     Result result = {0};
     char line[256];
+    Grid grid = {0};
 
-    /* TODO: Implement part 1 solution here
-     * Example: reading line by line
-     * while (fgets(line, sizeof(line), file)) {
-     *     // Process each line
-     *     // Use sscanf to parse structured data: sscanf(line, "%d %d", &a, &b);
-     * }
-     *
-     * Example: reading integers directly
-     * int value;
-     * while (fscanf(file, "%d", &value) == 1) {
-     *     // Process each integer
-     * }
-     */
+    arrinit(grid.data, &arena);
 
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        /* TODO: Process each line */
-        result.part1++;
-        result.part2++;
-        puts(line);
+        int line_size = strlen(line);
+        arrpushn(grid.data, line, line_size - 1);
+        if (grid.width == 0)
+        {
+            grid.width = line_size - 1;
+        }
+        grid.height++;
+    }
+
+    // printf("grid height %d and width %d\n", grid.height, grid.width);
+
+    {
+        int y = 0;
+        int x = 0;
+        for (y = 0; y < grid.height; ++y)
+        {
+            for (x = 0; x < grid.width; ++x)
+            {
+                // printf("%c", grid.data[y * grid.width + x]);
+                if (grid.data[y * grid.width + x] == '#')
+                {
+                    result.part1 += csig(&grid, x, y);
+                    result.part2 += csigd(&grid, x, y);
+                }
+            }
+            // puts("");
+        }
     }
 
     pch_arena_destroy(&arena);
+    
+    // 329 part1
+    // 1622 part2
     return result;
 }
-
 
 /* Main function */
 int main(int argc, char **argv)
@@ -83,7 +148,7 @@ int main(int argc, char **argv)
     const char *filename;
     FILE *file;
     double time_spent;
-    Result result;    
+    Result result;
 
 #if defined(_WIN32)
     LARGE_INTEGER frequency, start, end;
