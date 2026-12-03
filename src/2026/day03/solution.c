@@ -54,12 +54,11 @@ int csig(Grid *grid, int x, int y)
     int i = 0;
     for (i = 1; i <= msqs; ++i)
     {
-        int tl = grid->data[y * grid->width + x] == '#';
         int tr = grid->data[y * grid->width + (x + i)] == '#';
         int bl = grid->data[(y + i) * grid->width + x] == '#';
         int br = grid->data[(y + i) * grid->width + (x + i)] == '#';
 
-        if (tl && tr && bl && br)
+        if (tr && bl && br)
             sqcnt++;
     }
 
@@ -73,8 +72,6 @@ int csigd(Grid *grid, int x, int y)
     int dx = 1;
     int sqcnt = 0;
 
-    int tl = grid->data[y * grid->width + x] == '#';
-
     for (dy = 0; y + dy < grid->height; ++dy)
     {
         for (dx = 1; x + dx < grid->width; ++dx)
@@ -86,13 +83,14 @@ int csigd(Grid *grid, int x, int y)
             tr = grid->data[(y + dy) * grid->width + (x + dx)] == '#';
             
             if (x - dy < 0) { break; }
+            if (y + dx >= grid->height) { break; }
             bl = grid->data[(y + dx) * grid->width + x - dy] == '#';
 
-            if (x + dx - dy < 0) { continue; }
-            if (y + dy + dx > grid->height) { break; }
+            if (x + dx - dy < 0) { break; }
+            if (y + dy + dx >= grid->height) { break; }
             br = grid->data[(y + dy + dx) * grid->width + x + dx - dy] == '#';
 
-            if (tl && tr && bl && br)
+            if (tr && bl && br)
             {
                 sqcnt++;
             }
