@@ -48,10 +48,11 @@ int csig(Grid *grid, int x, int y)
 {
     int xmd = grid->width - x;
     int ymd = grid->height - y;
+    // max size of the sq sides.
     int msqs = xmd < ymd ? xmd : ymd;
     int sqcnt = 0;
     int i = 0;
-    for (i = 1; i < msqs; ++i)
+    for (i = 1; i <= msqs; ++i)
     {
         int tl = grid->data[y * grid->width + x] == '#';
         int tr = grid->data[y * grid->width + (x + i)] == '#';
@@ -65,6 +66,7 @@ int csig(Grid *grid, int x, int y)
     return sqcnt;
 }
 
+// count squares and any rorated square in grid for pos x y from left to right, up to down.
 int csigd(Grid *grid, int x, int y)
 {
     int dy = 0;
@@ -75,9 +77,18 @@ int csigd(Grid *grid, int x, int y)
     {
         for (dx = 1; x + dx < grid->width; ++dx)
         {
-            int x2 = x + dx, y2 = y + dy;
-            int x3 = x - dy, y3 = y + dx;
-            int x4 = x + dx - dy, y4 = y + dy + dx;
+            // to the top right
+            int x2 = x + dx; // x:1, y:1 -> x2:2 (dx=1)
+            int y2 = y + dy; // x:1, y:1 -> y2:1 (dy=0)
+            // to the botom left
+            int x3 = x - dy; // x:1, y:1 -> x3:1 (dy=0)
+            int y3 = y + dx; // x:1, y:1 -> y3:2 (dx=1)
+            // to the bottom right
+            int x4 = x + dx - dy; // x:1, y:1 -> x4:2 (dy=0, dx=1)
+            int y4 = y + dy + dx; // x:1, y:1 -> x3:2 (dy=0, dx=1)
+
+            // I don't need to keep looking into dx if dy (y4) already out of bounds.
+            if (y4 > grid->height) break;
 
             if (x3 >= 0 && x4 >= 0 && x4 < grid->width && y4 < grid->height)
             {
