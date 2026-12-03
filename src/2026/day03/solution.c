@@ -73,31 +73,30 @@ int csigd(Grid *grid, int x, int y)
     int dx = 1;
     int sqcnt = 0;
 
+    int tl = grid->data[y * grid->width + x] == '#';
+
     for (dy = 0; y + dy < grid->height; ++dy)
     {
         for (dx = 1; x + dx < grid->width; ++dx)
         {
-            // to the top right
-            int x2 = x + dx; // x:1, y:1 -> x2:2 (dx=1)
-            int y2 = y + dy; // x:1, y:1 -> y2:1 (dy=0)
-            // to the botom left
-            int x3 = x - dy; // x:1, y:1 -> x3:1 (dy=0)
-            int y3 = y + dx; // x:1, y:1 -> y3:2 (dx=1)
-            // to the bottom right
-            int x4 = x + dx - dy; // x:1, y:1 -> x4:2 (dy=0, dx=1)
-            int y4 = y + dy + dx; // x:1, y:1 -> x3:2 (dy=0, dx=1)
+            int tr = 0;
+            int bl = 0;
+            int br = 0;
 
-            // I don't need to keep looking into dx if dy (y4) already out of bounds.
-            if (y4 > grid->height) break;
+            tr = grid->data[(y + dy) * grid->width + (x + dx)] == '#';
+            
+            if (x - dy < 0) { continue; }
+            bl = grid->data[(y + dx) * grid->width + x - dy] == '#';
 
-            if (x3 >= 0 && x4 >= 0 && x4 < grid->width && y4 < grid->height)
+            if (x + dx - dy < 0) { continue; }
+            if (y + dy + dx > grid->height) { break; }
+            br = grid->data[(y + dy + dx) * grid->width + x + dx - dy] == '#';
+
+            if (tl && tr && bl && br)
             {
-                if (grid->data[y * grid->width + x] == '#' && grid->data[y2 * grid->width + x2] == '#' &&
-                    grid->data[y3 * grid->width + x3] == '#' && grid->data[y4 * grid->width + x4] == '#')
-                {
-                    sqcnt++;
-                }
+                sqcnt++;
             }
+        
         }
     }
 
