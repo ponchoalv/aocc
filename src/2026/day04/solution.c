@@ -33,8 +33,8 @@ typedef struct
     int placeholder;
 } ProblemData;
 
-
-typedef struct {
+typedef struct
+{
     int part1;
     int part2;
 } Result;
@@ -42,54 +42,82 @@ typedef struct {
 /* Function prototypes */
 static Result solve(FILE *file);
 
-// static const char *colors = "roygbv";
+// I increase this value from 11 to 20000 for part2
+// #define MAX_LEN 20000
+// char ptrn[MAX_LEN];
 
-// static int ctn(char color) {
-//     switch(color) {
-//     case 'r': return 0;
-//     case 'o': return 1;
-//     case 'y': return 2;
-//     case 'g': return 3;
-//     case 'b': return 4;
-//     case 'v': return 5;
-//     case '?': return 6;
-//     default: return -1;
+// static void cm(int l)
+// {
+//     int i;
+//     for(i = 0; i<l; ++i) {
+//         ptrn[i] = '?';
 //     }
 // }
 
-#define MAX_LEN 20000
-char ptrn[MAX_LEN];
+// static int cssi(const char *barcode, int len)
+// {
+//     int l = 1;
+//     int i = 0;
+//     int matched = 1;
+//     for (l = 1; l <= len; ++l, matched = 1) {
+//         cm(l);
+//         for (i = 0; i < len && matched; ++i) {
+//             char c = barcode[i];
 
-static void cm(int l)
-{   
-    int i;
-    for(i = 0; i<l; ++i) {
-        ptrn[i] = '?';
-    }
-}
+//             if(c == '?') continue;
+//             if(ptrn[i % l] == '?')
+//             {
+//                 ptrn[i % l] = c;
+//             }
+//             else if (ptrn[i % l] != c)
+//             {
+//                 matched = 0;
+//                 break;
+//             }
+//         }
+//         if (matched) return l;
+//     }
+//     return -1;
+// }
 
 static int cssi(const char *barcode, int len)
 {
-    int l = 1;
-    int i = 0;
+    int l, col, i;
     int matched = 1;
-    for (l = 1; l <= len; ++l, matched = 1) {
-        cm(l);
-        for (i = 0; i < len && matched; ++i) {
-            char c = barcode[i];
+    char expected_in_col = '?';
 
-            if(c == '?') continue;
-            if(ptrn[i % l] == '?')
+    // we check in each col all char match or are '?'... for a patter of l=3 and barcode of len=6
+    // first we check the values in 0 and 3, then in 1 and 4, and lastly in 2 and 5.
+    // this way I don't need to allocate the pattern gound so far and then check with ptrn[i % l] against the value.
+    for (l = 1; l <= len; ++l, matched = 1)
+    {
+        for (col = 0, expected_in_col = '?'; col < l; ++col, expected_in_col = '?')
+        {
+            for (i = col; i < len; i += l)
             {
-                ptrn[i % l] = c;
+                // if we are looking at '?' we ignore
+                if (barcode[i] != '?')
+                {
+                    // if in that col we saw a '?' (we can set the constraint barcode[i] for us, we already know is not
+                    // a '?'') we set it, and then the next char in that col should match.
+                    if (expected_in_col == '?')
+                    {
+                        expected_in_col = barcode[i];
+                    }
+                    else if (barcode[i] != expected_in_col) // barcode[i] in for col is not the expected value for the
+                                                            // pattern, we must short circuit
+                    {
+                        matched = 0;
+                        break;
+                    }
+                }
             }
-            else if (ptrn[i % l] != c)
-            {
-                matched = 0;
+            if (!matched)
                 break;
-            }
         }
-        if (matched) return l;
+
+        if (matched)
+            return l;
     }
     return -1;
 }
@@ -105,17 +133,15 @@ static Result solve(FILE *file)
     /* Remove this placeholder code and implement your solution */
     while (fgets(line, sizeof(line), file))
     {
-        /* TODO: Process each line */
         int len = strlen(line);
         // line[len-1]='\0';
         // printf("%d\n", cssi(line, len-1));
-        arrpushn(lines, line, len-1);
-        result.part1 += cssi(line, len-1);
+        arrpushn(lines, line, len - 1);
+        result.part1 += cssi(line, len - 1);
         // printf("%d\n",len);
     }
-    printf("%lu\n",arrlen(lines));
+    // printf("%lu\n",arrlen(lines));
     result.part2 = cssi(lines, arrlen(lines));
-
 
     // {
     //     size_t idx;
@@ -131,14 +157,13 @@ static Result solve(FILE *file)
     return result;
 }
 
-
 /* Main function */
 int main(int argc, char **argv)
 {
     const char *filename;
     FILE *file;
     double time_spent;
-    Result result;    
+    Result result;
 
 #if defined(_WIN32)
     LARGE_INTEGER frequency, start, end;
