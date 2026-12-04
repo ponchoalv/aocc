@@ -82,18 +82,18 @@ static Result solve(FILE *file);
 
 static int cssi(const char *barcode, int len)
 {
-    int l, col, i;
-    int matched = 1;
+    int instlen, col, i;
     char expected_in_col = '?';
 
-    // we check in each col all char match or are '?'... for a patter of l=3 and barcode of len=6
+    // we check in each col all char match or are '?'... for a patter of instlen=3 and barcode of len=6
     // first we check the values in 0 and 3, then in 1 and 4, and lastly in 2 and 5.
-    // this way I don't need to allocate the pattern gound so far and then check with ptrn[i % l] against the value.
-    for (l = 1; l <= len; ++l, matched = 1)
+    // this way I don't need to allocate the pattern gound so far and then check with ptrn[i % instlen] against the
+    // value.
+    for (instlen = 1; instlen <= len; ++instlen)
     {
-        for (col = 0, expected_in_col = '?'; col < l; ++col, expected_in_col = '?')
+        for (col = 0, expected_in_col = '?'; col < instlen; ++col, expected_in_col = '?')
         {
-            for (i = col; i < len; i += l)
+            for (i = col; i < len; i += instlen)
             {
                 // if we are looking at '?' we ignore
                 if (barcode[i] != '?')
@@ -107,17 +107,13 @@ static int cssi(const char *barcode, int len)
                     else if (barcode[i] != expected_in_col) // barcode[i] in for col is not the expected value for the
                                                             // pattern, we must short circuit
                     {
-                        matched = 0;
-                        break;
+                        goto skip_instlen;
                     }
                 }
             }
-            if (!matched)
-                break;
         }
-
-        if (matched)
-            return l;
+        return instlen;
+    skip_instlen:;
     }
     return -1;
 }
@@ -134,8 +130,6 @@ static Result solve(FILE *file)
     while (fgets(line, sizeof(line), file))
     {
         int len = strlen(line);
-        // line[len-1]='\0';
-        // printf("%d\n", cssi(line, len-1));
         arrpushn(lines, line, len - 1);
         result.part1 += cssi(line, len - 1);
         // printf("%d\n",len);
