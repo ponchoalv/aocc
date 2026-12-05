@@ -46,6 +46,7 @@ typedef enum {
 typedef struct {
     uint8_t type;
     int64_t val[2];
+    int id;
     int count;
 } Operation;
 
@@ -53,6 +54,10 @@ typedef struct {
     int64_t part1;
     int part2;
 } Result;
+
+typedef struct {
+    int64_t key;
+} Seen;
 
 uint64_t to_octal_u64(uint64_t n) {
     uint64_t octal = 0;
@@ -89,21 +94,30 @@ uint64_t replace_digit(uint64_t n, uint64_t from, uint64_t to) {
 
 static void apply(Operation *op, int64_t *state) {
     switch(op->type) {
-        case OPT_NONE: return;
+        case OPT_NONE: 
+            return;
+            break;
         case OPT_APP:
             if (*state == 0) {
+                // printf("setting %lld because state is (0) %lld\n", op->val[0], *state);    
                 *state = op->val[0];
+                // printf("state now is %lld\n", *state);
+                return;
             } else {
                 *state *= 10;
                 *state += op->val[0];
             }
+            return;
             break;
         case OPT_MUL:
             *state *= op->val[0];
+            return;
             break;
         case OPT_DIV:
-            *state /= op->val[1];
+            // printf("HOLA 123applying div to %lld by %lld\n", *state, op->val[0]);
+            *state /= op->val[0];
             break;
+            return;
         case OPT_REP:
             *state = replace_digit(*state, op->val[0], op->val[1]);
             break;
@@ -130,10 +144,12 @@ static Result solve(FILE *file)
     int val2 = 0;
     Operation *ops = NULL;
     int read;
-    char strop[5];
+    char strop[5] = {0};
     Operation opn = {0};
+    int id = 1;
 
     opn.type = OPT_NONE;
+    opn.id = 0;
 
     arrinit(ops, &arena);
 
@@ -145,51 +161,56 @@ static Result solve(FILE *file)
     // first only numbers
     original_line = line;
     
-    printf("%s\n", original_line);
-
+    // printf("%s\n", original_line);
     // first scan numbers (OPT_APP)
     while(*original_line != '\0')
     {
-        if (sscanf_s(original_line, "[%d->%d]%n", &val, &val2, &read) == 2) {
+        if (sscanf(original_line, "[%d->%d]%n", &val, &val2, &read) == 2) {
             Operation op = {0};
             op.type = OPT_REP;
             op.val[0] = (int64_t)val; 
             op.val[1] = (int64_t)val2; 
             op.count = 2;
+            op.id = id++;
             arrpush(ops, op);
             original_line += read;
-        } else if (sscanf_s(original_line, "[/%d]%n", &val,&read) == 1) {
+        } else if (sscanf(original_line, "[/%d]%n", &val,&read) == 1) {
             Operation op = {0};
             op.type = OPT_DIV;
             op.val[0] = (int64_t)val; 
             op.count = 1;
+            op.id = id++;
             arrpush(ops, op);
             original_line += read;
-        } else if (sscanf_s(original_line, "[*%d]%n", &val,&read) == 1) {
+        } else if (sscanf(original_line, "[*%d]%n", &val,&read) == 1) {
             Operation op = {0};
             op.type = OPT_MUL;
             op.val[0] = (int64_t)val; 
             op.count = 1;
+            op.id = id++;
             arrpush(ops, op);
             original_line += read;
-        } else if(sscanf_s(original_line, "[%d]%n", &val, &read) == 1) {
+        } else if(sscanf(original_line, "[%d]%n", &val, &read) == 1) {
             Operation op = {0};
             op.type = OPT_APP;
             op.val[0] = (int64_t)val;
             op.count = 1;
+            op.id = id++;
             arrpush(ops, op);
             original_line += read;
-        } else if (sscanf_s(original_line, "[%31[^]]]%n", &strop,(unsigned)sizeof(strop),&read) == 1) {
+        } else if (sscanf(original_line, "[%4[^]]]%n", strop,&read) == 1) {
             if (strcmp(strop, "bksp") == 0) {
                 Operation op = {0};
                 op.type = OPT_BKS;
                 op.count = 0;
+                op.id = id++;
                 arrpush(ops, op);
                 original_line += read;
             } else if (strcmp(strop, "oct") == 0) {
                 Operation op = {0};
                 op.type = OPT_OCT;
                 op.count = 0;
+                op.id = id++;
                 arrpush(ops, op);
                 original_line += read;
             } else {
@@ -203,36 +224,60 @@ static Result solve(FILE *file)
 
     arrpush(ops, opn);
     {
-        int64_t state = 0;
+        // int64_t state = 0;
         int i, j, k;
         int len = arrlen(ops);
-        printf("%d\n", len);
+        int saw = 0;
+        // int seen[6][6][6] = {0};
+        Seen *seen = NULL;
+        bhinit(seen, &arena);
+
+        // printf("%d\n", len);
 
 
         for (i = 0; i<len; ++i) {
-            state = 0;
-            printf("%lld\n", state);
-            apply(&ops[i], &state);
-            if(state > 0) printf("%lld\n", state);
+            Operation op1 = ops[i];
+            int64_t s1 = 0;
+            apply(&op1, &s1);
             for (j=0; j<len; ++j) {
-                apply(&ops[j], &state);
-                if(state > 0) printf("%lld\n", state);
+                Operation op2 = ops[j];
+                int64_t s2 = s1;
+                apply(&op2, &s2);
                 for (k = 0; k <len; ++k) {
-                    apply(&ops[k], &state);
-                    if(state > 0) printf("%lld\n", state);
-                    result.part1 += state;
+                    Operation op3 = ops[k];
+                    int64_t s3 = s2;
+                    apply(&op3, &s3);
+                    saw = bhgeti(seen, s3);
+                    if (saw < 0) {
+                        // if(s3 > 0) printf("%lld\n", s3);
+                        result.part1 += s3;
+                        bhputs(seen, s3);
+                    }
                 }
             }
         }
+    }
 
-        // size_t i = 0;
-        // Operation op = {0};
-        // arrforeach(i, op, ops) {
-        //     printf("%u, [%lld, %lld]\n", op.type, op.val[0], op.val[1]);
+    {
+        // // size_t i = 0;
+        // // Operation op = {0};
+        // int k;
+        // for (k = 0; k < arrlen(ops); k++) {
+        //     printf("ops[%d]: type=%d, val0=%lld, val1=%lld\n", k, ops[k].type, ops[k].val[0], ops[k].val[1]);
         // }
+
+        // int64_t test = 0; 
+        // apply(&ops[0], &test);
+        // printf("%lld\n", test);
+        // apply(&ops[2], &test);
+        // apply(&ops[1], &test);
+        // // debería ser 36
+
+        // printf("debe ser 36 %lld\n", test);
     }
 
     pch_arena_destroy(&arena);
+    // p1:25445
     return result;
 }
 
