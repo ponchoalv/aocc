@@ -34,8 +34,7 @@ typedef struct
 } ProblemData;
 
 typedef enum {
-    OPT_NONE = 0,
-    OPT_APP,
+    OPT_APP = 0,
     OPT_MUL,
     OPT_DIV,
     OPT_REP,
@@ -46,18 +45,26 @@ typedef enum {
 typedef struct {
     uint8_t type;
     int64_t val[2];
-    int id;
     int count;
 } Operation;
 
 typedef struct {
     int64_t part1;
-    int part2;
+    int64_t part2;
 } Result;
 
 typedef struct {
     int64_t key;
 } Seen;
+
+typedef struct {
+    Operation op;
+    int64_t val;
+} Node;
+
+typedef struct {
+    Node key;
+} Visited;
 
 uint64_t to_octal_u64(uint64_t n) {
     uint64_t octal = 0;
@@ -93,31 +100,25 @@ uint64_t replace_digit(uint64_t n, uint64_t from, uint64_t to) {
 }
 
 static void apply(Operation *op, int64_t *state) {
+    int64_t prev = *state;
     switch(op->type) {
-        case OPT_NONE: 
-            return;
-            break;
         case OPT_APP:
             if (*state == 0) {
                 // printf("setting %lld because state is (0) %lld\n", op->val[0], *state);    
                 *state = op->val[0];
                 // printf("state now is %lld\n", *state);
-                return;
             } else {
                 *state *= 10;
                 *state += op->val[0];
             }
-            return;
             break;
         case OPT_MUL:
             *state *= op->val[0];
-            return;
             break;
         case OPT_DIV:
             // printf("HOLA 123applying div to %lld by %lld\n", *state, op->val[0]);
             *state /= op->val[0];
             break;
-            return;
         case OPT_REP:
             *state = replace_digit(*state, op->val[0], op->val[1]);
             break;
@@ -127,6 +128,9 @@ static void apply(Operation *op, int64_t *state) {
         case OPT_BKS:
             *state /= 10;
             break;
+    }
+    if (*state > 9999) {
+        *state = prev;
     }
 }
 
@@ -145,12 +149,8 @@ static Result solve(FILE *file)
     Operation *ops = NULL;
     int read;
     char strop[5] = {0};
-    Operation opn = {0};
-    int id = 1;
-
-    opn.type = OPT_NONE;
-    opn.id = 0;
-
+    // Operation opn = {0};
+    // opn.type = OPT_NONE;
     arrinit(ops, &arena);
 
 
@@ -171,7 +171,6 @@ static Result solve(FILE *file)
             op.val[0] = (int64_t)val; 
             op.val[1] = (int64_t)val2; 
             op.count = 2;
-            op.id = id++;
             arrpush(ops, op);
             original_line += read;
         } else if (sscanf(original_line, "[/%d]%n", &val,&read) == 1) {
@@ -179,7 +178,6 @@ static Result solve(FILE *file)
             op.type = OPT_DIV;
             op.val[0] = (int64_t)val; 
             op.count = 1;
-            op.id = id++;
             arrpush(ops, op);
             original_line += read;
         } else if (sscanf(original_line, "[*%d]%n", &val,&read) == 1) {
@@ -187,7 +185,6 @@ static Result solve(FILE *file)
             op.type = OPT_MUL;
             op.val[0] = (int64_t)val; 
             op.count = 1;
-            op.id = id++;
             arrpush(ops, op);
             original_line += read;
         } else if(sscanf(original_line, "[%d]%n", &val, &read) == 1) {
@@ -195,7 +192,6 @@ static Result solve(FILE *file)
             op.type = OPT_APP;
             op.val[0] = (int64_t)val;
             op.count = 1;
-            op.id = id++;
             arrpush(ops, op);
             original_line += read;
         } else if (sscanf(original_line, "[%4[^]]]%n", strop,&read) == 1) {
@@ -203,14 +199,12 @@ static Result solve(FILE *file)
                 Operation op = {0};
                 op.type = OPT_BKS;
                 op.count = 0;
-                op.id = id++;
                 arrpush(ops, op);
                 original_line += read;
             } else if (strcmp(strop, "oct") == 0) {
                 Operation op = {0};
                 op.type = OPT_OCT;
                 op.count = 0;
-                op.id = id++;
                 arrpush(ops, op);
                 original_line += read;
             } else {
@@ -221,8 +215,6 @@ static Result solve(FILE *file)
             original_line++;
         }
     }
-
-    arrpush(ops, opn);
     {
         // int64_t state = 0;
         int i, j, k;
@@ -234,31 +226,70 @@ static Result solve(FILE *file)
 
         // printf("%d\n", len);
 
-
         for (i = 0; i<len; ++i) {
-            Operation op1 = ops[i];
             int64_t s1 = 0;
-            apply(&op1, &s1);
+            apply(&ops[i], &s1);
             for (j=0; j<len; ++j) {
-                Operation op2 = ops[j];
                 int64_t s2 = s1;
-                apply(&op2, &s2);
+                apply(&ops[j], &s2);
                 for (k = 0; k <len; ++k) {
-                    Operation op3 = ops[k];
                     int64_t s3 = s2;
-                    apply(&op3, &s3);
+                    apply(&ops[k], &s3);
                     saw = bhgeti(seen, s3);
                     if (saw < 0) {
-                        // if(s3 > 0) printf("%lld\n", s3);
                         result.part1 += s3;
                         bhputs(seen, s3);
                     }
                 }
             }
         }
+        printf("result part 1: %lld\n", result.part1);
+        // printf("len is %lu\n", mlen(seen));
+        {
+            Node *queue = NULL;
+            Node node = {0};
+            Visited *visited = NULL;
+            rinit(queue, &arena);
+            bhinit(visited, &arena);
+            mclear(seen);
+
+
+
+            for (i = 0; i<len; ++i) {
+                node.op = ops[i];
+                node.val = 0;
+                renq(queue, node);
+            }
+            // struct que tenga Operation y int64_t state.
+            // queue (ringbuffer mejor) para almacenar las operaciones
+            // inicialmente agregamos todas las operaciones
+            // ejecutamos cada una (desde 0), si el state no estuvo en seen, lo sumamos al result y lo ponemos en seen, sino:
+            // ponemos el nodo en visit (op + val)
+            // agregamos todas las op de nuevo si no estan en visited
+            // cambiar la formula para que los que incrementan numeros, no puedan incrementar cuando se desborda de 4 digitos.
+
+            while(!rempty(queue)) {
+                node = rdeq(queue);
+                bhputs(visited, node);
+                apply(&node.op,&node.val);
+                saw = bhgeti(seen, node.val);
+                if (saw < 0) {
+                    result.part2 += node.val;
+                    bhputs(seen, node.val);
+                }
+
+                for (i = 0; i<len; ++i) {
+                    node.op = ops[i];
+                    saw = bhgeti(visited, node);
+                    if (saw < 0) {
+                        renq(queue, node);
+                    }
+                }
+            }
+        }
     }
 
-    {
+    // {
         // // size_t i = 0;
         // // Operation op = {0};
         // int k;
@@ -274,7 +305,7 @@ static Result solve(FILE *file)
         // // debería ser 36
 
         // printf("debe ser 36 %lld\n", test);
-    }
+    // }
 
     pch_arena_destroy(&arena);
     // p1:25445
@@ -331,6 +362,6 @@ int main(int argc, char **argv)
 
     fclose(file);
 
-    printf("part1: %lld\npart2: %d\ntime spent: %.3fms\n", result.part1, result.part2, time_spent);
+    printf("part1: %lld\npart2: %lld\ntime spent: %.3fms\n", result.part1, result.part2, time_spent);
     return 0;
 }
