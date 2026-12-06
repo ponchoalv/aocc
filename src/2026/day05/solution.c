@@ -243,14 +243,14 @@ static Result solve(FILE *file)
                 }
             }
         }
-        printf("result part 1: %lld\n", result.part1);
-        // printf("len is %lu\n", mlen(seen));
         {
             Node *queue = NULL;
             Node node = {0};
             Visited *visited = NULL;
             rinit(queue, &arena);
+            // rsetcap(queue, 10000);
             bhinit(visited, &arena);
+            // bhsetcap(visited, 10000);
             mclear(seen);
 
 
