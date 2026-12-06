@@ -247,7 +247,8 @@ static Result solve(FILE *file)
             Node *queue = NULL;
             Node node = {0};
             Visited *visited = NULL;
-            rinit(queue, &arena);
+            arrinit(queue, &arena);
+            // arrsetcap(queue, 65000);
             // rsetcap(queue, 10000);
             bhinit(visited, &arena);
             // bhsetcap(visited, 10000);
@@ -258,7 +259,7 @@ static Result solve(FILE *file)
             for (i = 0; i<len; ++i) {
                 node.op = ops[i];
                 node.val = 0;
-                renq(queue, node);
+                arrpush(queue, node);
             }
             // struct que tenga Operation y int64_t state.
             // queue (ringbuffer mejor) para almacenar las operaciones
@@ -268,8 +269,8 @@ static Result solve(FILE *file)
             // agregamos todas las op de nuevo si no estan en visited
             // cambiar la formula para que los que incrementan numeros, no puedan incrementar cuando se desborda de 4 digitos.
 
-            while(!rempty(queue)) {
-                node = rdeq(queue);
+            while(arrlen(queue) > 0) {
+                node = arrpop(queue);
                 bhputs(visited, node);
                 apply(&node.op,&node.val);
                 saw = bhgeti(seen, node.val);
@@ -282,7 +283,7 @@ static Result solve(FILE *file)
                     node.op = ops[i];
                     saw = bhgeti(visited, node);
                     if (saw < 0) {
-                        renq(queue, node);
+                        arrpush(queue, node);
                     }
                 }
             }
