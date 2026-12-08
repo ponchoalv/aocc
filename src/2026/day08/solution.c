@@ -58,12 +58,13 @@ typedef struct {
 //     return 0;
 // }
 
+// https://es.wikipedia.org/wiki/N%C3%BAmero_triangular
 static uint64_t triangular(uint64_t n)
 {
    return n * (n + 1) / 2;
 }
 
-static uint64_t bloque_para(uint64_t q)
+static uint64_t nfor(uint64_t q)
 {
    uint64_t lo = 1, hi = 1;
 
@@ -152,7 +153,7 @@ static Result solve(FILE *file)
 
             while (pos > seed_len) {
                uint64_t q = pos - seed_len;
-               uint64_t n = bloque_para(q);
+               uint64_t n = nfor(q);
                uint64_t d = q - triangular(n - 1) - 1;
                pos = 2 * n - 1 - d;  /* posición de origen, desde 1 */
             }
