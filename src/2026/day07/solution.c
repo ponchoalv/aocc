@@ -464,94 +464,94 @@ static Result solve(FILE *file)
      
     propagate(steps, &cache, &arena);
 
-    {
-        size_t idx;
-        Steps ms = {0};
-        arrforeach(idx, ms, steps) {
-            size_t i = 0;
-            Step s = {0};
-            printf("%s -> [\n",ms.key);
-            arrforeach(i, s, ms.value) {
-                        switch (s.type) {
-                        case S_BETWEEN:
-                            printf("type: %d, between %s and %s \n", s.type, s.data.between.left, s.data.between.right);
-                            break;
-                        case S_COORDS:
-                            printf("type: %d,  at (%d,%d) \n", s.type, s.pos.x, s.pos.y);
-                            break;
-                        case S_REL:
-                            printf("type: %d, is (%d,%d) from %s \n", s.type, s.data.relative.by.x, s.data.relative.by.y, s.data.relative.to);
-                            break;
-                        }
-                    }
-            puts("]");
-        }
-    }
+    // {
+    //     size_t idx;
+    //     Steps ms = {0};
+    //     arrforeach(idx, ms, steps) {
+    //         size_t i = 0;
+    //         Step s = {0};
+    //         printf("%s -> [\n",ms.key);
+    //         arrforeach(i, s, ms.value) {
+    //                     switch (s.type) {
+    //                     case S_BETWEEN:
+    //                         printf("type: %d, between %s and %s \n", s.type, s.data.between.left, s.data.between.right);
+    //                         break;
+    //                     case S_COORDS:
+    //                         printf("type: %d,  at (%d,%d) \n", s.type, s.pos.x, s.pos.y);
+    //                         break;
+    //                     case S_REL:
+    //                         printf("type: %d, is (%d,%d) from %s \n", s.type, s.data.relative.by.x, s.data.relative.by.y, s.data.relative.to);
+    //                         break;
+    //                     }
+    //                 }
+    //         puts("]");
+    //     }
+    // }
 
-    {
-        size_t idx;
-        Steps s = {0};
-        Vec2  p = {0};
-        Cache c = {0};
-        size_t count_not_found = 0;
-        Steps *nts = NULL;
-        shinit(nts, &arena);
+    // // {
+        // size_t idx;
+        // Steps s = {0};
+        // Vec2  p = {0};
+        // Cache c = {0};
+        // size_t count_not_found = 0;
+        // Steps *nts = NULL;
+        // shinit(nts, &arena);
 
-        arrforeach(idx, s, steps) {
-            p = cached_coords(s.key, cache);
-            // arrpush(grid, pos);
-            printf("%s -> (%d,%d)\n", s.key, p.x, p.y);
-            if (not_found(&p)) {
-                // if(s.value[0].type == S_BETWEEN) {
-                    // char *key2 = NULL;
-                    // arrinit(key2, &arena);
-                    // arrpushn(key2, s.value[0].data.between.right, strlen(s.value[0].data.between.right));
-                    // arrpush(key2, ',');
-                    // arrpushn(key2, s.value[0].data.between.left, strlen(s.value[0].data.between.left));
-                    // printf("keynotfound (%s,%s)==%s ?\n",s.value[0].data.between.right, s.value[0].data.between.left, get_key(s.value[0].data.between.right, s.value[0].data.between.left, &arena));
-                // }
-                shput(nts, s.key, s.value);
-                count_not_found++;
-            }
-        }
+        // arrforeach(idx, s, steps) {
+        //     p = cached_coords(s.key, cache);
+        //     // arrpush(grid, pos);
+        //     printf("%s -> (%d,%d)\n", s.key, p.x, p.y);
+        //     if (not_found(&p)) {
+        //         // if(s.value[0].type == S_BETWEEN) {
+        //             // char *key2 = NULL;
+        //             // arrinit(key2, &arena);
+        //             // arrpushn(key2, s.value[0].data.between.right, strlen(s.value[0].data.between.right));
+        //             // arrpush(key2, ',');
+        //             // arrpushn(key2, s.value[0].data.between.left, strlen(s.value[0].data.between.left));
+        //             // printf("keynotfound (%s,%s)==%s ?\n",s.value[0].data.between.right, s.value[0].data.between.left, get_key(s.value[0].data.between.right, s.value[0].data.between.left, &arena));
+        //         // }
+        //         shput(nts, s.key, s.value);
+        //         count_not_found++;
+        //     }
+        // }
 
-        printf("we need to found (%lu) elements pos\n", count_not_found);
-        printf("cache length (%lu)\n", mlen(cache));
+        // printf("we need to found (%lu) elements pos\n", count_not_found);
+        // printf("cache length (%lu)\n", mlen(cache));
 
-        arrforeach(idx, c, cache) {
-            printf("[cache] %s->(%d, %d)\n", c.key, c.value.x, c.value.y);
-        }
+        // arrforeach(idx, c, cache) {
+        //     printf("[cache] %s->(%d, %d)\n", c.key, c.value.x, c.value.y);
+        // }
 
-        arrforeach(idx, s, nts) {
-            size_t i = 0;
-            Step s2 = {0};
-            arrforeach(i, s2, s.value) {
-                if (s2.type == S_BETWEEN) {
-                    char *key = get_key(s2.data.between.left, s2.data.between.right, &arena);
-                    int saw = shgeti(cache, key);
-                    printf("not found %s at key %s\n", key, s.key);
-                    if (saw >= 0) {
-                        printf("found value for %s, (%d,%d)", s.key, cache[saw].value.x, cache[saw].value.y);
-                        shput(cache, s.key, cache[saw].value);
-                    }
-                }
-                // arrforeach(k, s3, steps) {
-                //     size_t z = 0;
-                //     Step s4 = {0};
-                //     arrforeach(z, s4, s3.value) {
-                //         if(are_equivalent(&s2, &s4)) {
-                //         //     int saw = shgeti(cache, s3.key);
-                //         //     if (saw >= 0) {
-                //         //         shput(cache, s.key, cache[saw].value);
-                //         //     }
-                //         }
-                //     }
-                // }
-            }
-        }
+        // arrforeach(idx, s, nts) {
+        //     size_t i = 0;
+        //     Step s2 = {0};
+        //     arrforeach(i, s2, s.value) {
+        //         if (s2.type == S_BETWEEN) {
+        //             char *key = get_key(s2.data.between.left, s2.data.between.right, &arena);
+        //             int saw = shgeti(cache, key);
+        //             printf("not found %s at key %s\n", key, s.key);
+        //             if (saw >= 0) {
+        //                 printf("found value for %s, (%d,%d)", s.key, cache[saw].value.x, cache[saw].value.y);
+        //                 shput(cache, s.key, cache[saw].value);
+        //             }
+        //         }
+        //         // arrforeach(k, s3, steps) {
+        //         //     size_t z = 0;
+        //         //     Step s4 = {0};
+        //         //     arrforeach(z, s4, s3.value) {
+        //         //         if(are_equivalent(&s2, &s4)) {
+        //         //         //     int saw = shgeti(cache, s3.key);
+        //         //         //     if (saw >= 0) {
+        //         //         //         shput(cache, s.key, cache[saw].value);
+        //         //         //     }
+        //         //         }
+        //         //     }
+        //         // }
+        //     }
+        // }
 
-        printf("cache lengtt (%lu)\n", mlen(cache));
-    }
+        // printf("cache lengtt (%lu)\n", mlen(cache));
+    // }
 
     result.part1 = cached_coords("SHOVEL", cache);
     result.part2 = cached_coords("X", cache);
