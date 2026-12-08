@@ -144,13 +144,14 @@ static Result solve(FILE *file)
     result.part1 = strdup(pass+seed.start-1);
     arrclear(pass);
     {
-        size_t pass_start = seed.start + 100000000000000; 
+        size_t pass_start = seed.start + 100000000000000;
+        size_t seed_len = (size_t)strlen(seed.seed);
+
         while(arrlen(pass) < seed.length) {
             size_t pos = pass_start;
-            size_t L = (size_t)strlen(seed.seed);
 
-            while (pos > L) {
-               uint64_t q = pos - L;
+            while (pos > seed_len) {
+               uint64_t q = pos - seed_len;
                uint64_t n = bloque_para(q);
                uint64_t d = q - triangular(n - 1) - 1;
                pos = 2 * n - 1 - d;  /* posición de origen, desde 1 */
