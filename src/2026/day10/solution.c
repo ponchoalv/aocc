@@ -58,6 +58,19 @@ typedef struct Vec2 {
 //     EdgeSet *edges;
 // } Tile;
 
+typedef struct {
+    uint8_t bytes[1 + 2 * 12];
+} Puntos;
+
+typedef struct {
+    Puntos puntos;
+    int cost;
+} Nodes;
+
+typedef struct {
+    Puntos key;
+} NodesSet;
+
 typedef struct Node {
     Vec2 pos;
     int cost;
@@ -96,52 +109,48 @@ static void set_robots_and_shelters(Grid *grid)
     }
 }
 
+static int puntos_iguales(const Puntos *a, const Puntos *b)
+{
+   return memcmp(a->bytes, b->bytes, sizeof a->bytes) == 0;
+}
 
-// static void get_neighbours(const Node from, const Tile *map, const int width, const int height, const Vec2 target,
-//                            Node **neigbours)
-// {
-//     static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-//     Tile tile = {0};
-//     size_t idx = 0;
-//     uint8_t intersection_tool = 0;
-//     uint8_t intersection_tiles = 0;
-//     Tile from_tile = map[from.pos.y * width + from.pos.x];
-//     arrclear(*neigbours);
-//     for (idx = 0; idx < 4; ++idx)
-//     {
-//         Vec2 new_pos = from.pos;
-//         Node neig = from;
-//         new_pos.x += dirs[idx].x;
-//         new_pos.y += dirs[idx].y;
+static Puntos hacer_key(const Vec2 *puntos)
+{
+   Puntos key = {{0}};
+   size_t i;
+   size_t n = arrlen(puntos);
 
-//         if (new_pos.x < 0 || new_pos.y < 0 || new_pos.x > width || new_pos.y > height)
-//             continue;
+   key.bytes[0] = (uint8_t)n;
+   for (i = 0; i < n; ++i) {
+       key.bytes[1 + 2*i] = (uint8_t)puntos[i].x;
+       key.bytes[2 + 2*i] = (uint8_t)puntos[i].y;
+   }
+   return key;
+}
 
-//         tile = map[new_pos.y * width + new_pos.x];
-//         intersection_tool = tile.tools & from.tool;
-//         intersection_tiles = tile.tools & from_tile.tools;
+static size_t leer_key(Puntos key, Vec2 puntos[12])
+{
+   size_t n = key.bytes[0];
+   size_t i;
 
-//         if (intersection_tool != OPT_INVALID)
-//         { // same tool, just new pos and +1 in minutes for the move.
-//             neig.pos = new_pos;
-//             neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tool != OPT_TORCH ? 8 : 1;
-//             neig.tool = intersection_tool;
-//             arrpush(*neigbours, neig);
-//         }
-//         else if (intersection_tiles != OPT_INVALID)
-//         { // the tools available in that tile are compatible with the tools in the next one.
-//             neig.pos = new_pos;
-//             neig.minutes += new_pos.x == target.x && new_pos.y == target.y && intersection_tiles != OPT_TORCH ? 15 : 8;
-//             // neig.minutes += 8; // 7 for changeing and 1 for moving
-//             neig.tool = intersection_tiles;
-//             arrpush(*neigbours, neig);
-//         }
-//     }
-// }
+   for (i = 0; i < n; ++i) {
+       puntos[i].x = key.bytes[1 + 2*i];
+       puntos[i].y = key.bytes[2 + 2*i];
+   }
+
+   return n;
+}
+
 
 static int cmp_distance(const void *left, const void *right)
 {
     const Node *a = left, *b = right;
+    return (a->cost > b->cost) - (a->cost < b->cost);
+}
+
+static int cmp_distance_multi(const void *left, const void *right)
+{
+    const Nodes *a = left, *b = right;
     return (a->cost > b->cost) - (a->cost < b->cost);
 }
 
@@ -198,6 +207,72 @@ static int count_steps(const Grid *grid, const Vec2 from, const Vec2 to, PchAren
     return 0;
 }
 
+static int count_steps_multi(const Grid *grid, PchArena *arena)
+{
+    Nodes *queue = NULL;
+    Nodes node = {0};
+    size_t idx = 0;
+    static const Vec2 dirs[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    NodesSet *seen = NULL;
+    Puntos target = hacer_key(grid->shelters);
+    Vec2 ps[12] = {0};
+
+    bhinit(seen, arena);
+    pqinit(queue, arena, cmp_distance_multi);
+
+    node.puntos = hacer_key(grid->robots);
+    node.cost = 0;
+
+    pqpush(queue, node);
+
+    while (pqlen(queue) > 0)
+    {
+        int saw = 0;
+        size_t n;
+        pqpop(queue, &node);
+        saw = bhgeti(seen, node.puntos);
+        if (saw >= 0) continue;
+        bhputs(seen, node.puntos);
+
+        if (puntos_iguales(&node.puntos, &target))
+            return node.cost;
+
+        n = leer_key(node.puntos, ps);
+        for (idx = 0; idx < 4; ++idx)
+        {
+            size_t i;
+            Nodes no = node;
+            no.cost = node.cost + 1;
+
+            for (i = 0; i < n; ++i)
+            {
+                Vec2 cpos = ps[i];
+                int nx = cpos.x + dirs[idx].x;
+                int ny = cpos.y + dirs[idx].y;
+                size_t otro;
+
+                if (nx >= 0 && nx < grid->width && ny >= 0 && ny < grid->height &&
+                    grid->data[ny * grid->width + nx] != '#')
+                {
+                    no.puntos.bytes[1 + 2*i] = (uint8_t)nx;
+                    no.puntos.bytes[2 + 2*i] = (uint8_t)ny;
+                }
+
+                for (otro = 0; otro < i; ++otro)
+                    if (no.puntos.bytes[1 + 2*otro] == no.puntos.bytes[1 + 2*i] &&
+                        no.puntos.bytes[2 + 2*otro] == no.puntos.bytes[2 + 2*i])
+                        break;
+                if (otro < i)
+                    break;
+            }
+
+            if (i == n && bhgeti(seen, no.puntos) < 0)
+                pqpush(queue, no);
+        }
+    }
+    return 0;
+}
+
 /* Function prototypes */
 static Result solve(FILE *file);
 
@@ -246,6 +321,7 @@ static Result solve(FILE *file)
         size_t idx = 0;
         Grid grid;
         result.part1 = 1;
+        result.part2 = 1;
         arrforeach(idx, grid, grids) {
             size_t i = 0;
             Vec2 p = {0};
@@ -271,6 +347,12 @@ static Result solve(FILE *file)
                 grid_total += (size_t)distance;
             }
             result.part1 *= grid_total;
+
+            {
+                int steps = count_steps_multi(&grid, &arena);
+                printf("distance %d\n", steps);
+                result.part2 *= steps;
+            }
         }
     }
     pch_arena_destroy(&arena);
